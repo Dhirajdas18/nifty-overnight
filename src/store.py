@@ -19,7 +19,9 @@ def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: f
                clean=CLEAN, pause: float = PAUSE) -> dict:
     """Fetch weekdays in [start, end] not yet in the status file; append parsed rows to parquet.
 
-    Only HTTP 404 is logged `missing`; any other failure (incl. an unparseable 200) raises.
+    Only HTTP 404 is logged `missing`; any other failure (incl. a 200 parse_fn rejects with None)
+    raises.
+    parse_fn returning an empty DataFrame is a valid file with no rows: logged `ok`, nothing stored.
     Status and parquet are saved every 25 days and on exit, so a stop loses nothing.
     """
     clean = type(clean)(clean)
@@ -55,11 +57,12 @@ def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: f
                     counts["missing"] += 1
                 else:
                     out = parse_fn(d, raw)
-                    if out is None or len(out) == 0:  # e.g. an HTML "Access Denied" page
+                    if out is None:  # unrecognised body, e.g. HTML "Access Denied"
                         raise http.FetchError(url, "200 but unparseable")
-                    out = out.copy()
-                    out.insert(0, "date", pd.Timestamp(d))
-                    frames.append(out)
+                    if len(out):  # empty frame = valid file, no rows (holiday)
+                        out = out.copy()
+                        out.insert(0, "date", pd.Timestamp(d))
+                        frames.append(out)
                     new_lines.append(f"{d.isoformat()} ok")
                     counts["ok"] += 1
                 if len(new_lines) >= 25:

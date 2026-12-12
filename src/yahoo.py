@@ -32,7 +32,9 @@ def _long(df, tickers, ts_col):
         x.index.name = ts_col
         parts.append(x.reset_index().assign(ticker=t))
     out = pd.concat(parts, ignore_index=True)
-    out[ts_col] = pd.to_datetime(out[ts_col]).dt.tz_localize(None)  # Yahoo bars: IST wall time
+    out[ts_col] = pd.to_datetime(out[ts_col])
+    if out[ts_col].dt.tz is not None:
+        out[ts_col] = out[ts_col].dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
     return out
 
 

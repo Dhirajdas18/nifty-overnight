@@ -39,3 +39,13 @@ def test_update_5m_merges_and_counts(monkeypatch, tmp_path):
     assert yahoo.update_5m(tmp_path) == 0
     ts = pd.read_parquet(tmp_path / "nifty_5m.parquet").ts
     assert ts.iloc[0] == pd.Timestamp("2026-12-11 09:15")
+
+
+def test_update_5m_converts_utc_to_ist(monkeypatch, tmp_path):
+    idx = pd.date_range("2026-12-11 03:45", periods=2, freq="5min", tz="UTC")
+    cols = pd.MultiIndex.from_product([["^NSEI"], ["Open", "High", "Low", "Close"]])
+    fake = pd.DataFrame(1.0, index=idx, columns=cols)
+    monkeypatch.setattr(yahoo.yf, "download", lambda t, **kw: fake)
+    yahoo.update_5m(tmp_path)
+    ts = pd.read_parquet(tmp_path / "nifty_5m.parquet").ts
+    assert ts.iloc[0] == pd.Timestamp("2026-12-11 09:15")

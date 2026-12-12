@@ -67,3 +67,12 @@ def test_unparseable_200_raises_and_keeps_progress(tmp_path, monkeypatch):
     status = (tmp_path / "_status" / "t.txt").read_text()
     assert status == "2026-12-09 ok\n2026-12-10 ok\n"  # progress saved, 12-11 not marked missing
     assert len(pd.read_parquet(tmp_path / "t.parquet")) == 2
+
+
+def test_empty_parse_is_ok_with_no_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(store.http, "get", lambda url, session=None: b"hdr only")
+    parse = lambda d, raw: pd.DataFrame({"v": []})  # noqa: E731
+    r = store.fetch_days("t", lambda d: d.isoformat(), parse, date(2026, 12, 9),
+                         date(2026, 12, 9), 5, clean=tmp_path, pause=0)
+    assert r == {"ok": 1, "missing": 0}
+    assert (tmp_path / "_status" / "t.txt").read_text() == "2026-12-09 ok\n"

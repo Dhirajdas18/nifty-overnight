@@ -14,7 +14,7 @@ def url_gift(d, session: int):
 
 def parse_gift(d, raw: bytes, session: int):
     """GIFT Nifty futures, nearest traded expiry. None if the body is not a bhavcopy."""
-    text = raw.decode("utf-8", "replace")
+    text = raw.decode("utf-8-sig", "replace")
     if not text.lstrip().startswith("CONTRACT_D"):
         return None
     df = pd.read_csv(io.StringIO(text))
@@ -24,7 +24,7 @@ def parse_gift(d, raw: bytes, session: int):
     df["expiry"] = pd.to_datetime(m[m.notna()], format="%d-%b-%Y")
     for c in ["OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRIC", "SETTLEMENT", "TRD_NO_CON"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    df = df[df["TRD_NO_CON"] > 0].sort_values("expiry").head(1)
+    df = df[df["TRD_NO_CON"] > 0].sort_values("expiry").head(1)  # may be empty: holiday file
     return pd.DataFrame({
         "session": session, "expiry": df["expiry"], "open": df["OPEN_PRICE"],
         "high": df["HIGH_PRICE"], "low": df["LOW_PRICE"], "close": df["CLOSE_PRIC"],
@@ -34,6 +34,9 @@ def parse_gift(d, raw: bytes, session: int):
 
 def gift_night_ret(gift: pd.DataFrame, dates) -> pd.Series:
     """log(session-2 close / session-1 close) of the files dated t; NaN if either is missing."""
-    c = gift.pivot_table(index="date", columns="session", values="close", aggfunc="last")
-    c = c.reindex(pd.DatetimeIndex(dates)).reindex(columns=[1, 2])
-    return np.log(c[2] / c[1]).rename("gift_night_ret")
+    g = gift.assign(close=gift["close"].where(gift["close"] > 0))
+    idx = pd.DatetimeIndex(dates)
+    c = g.pivot_table(index="date", columns="session", values="close", aggfunc="last")
+    e = g.pivot_table(index="date", columns="session", values="expiry", aggfunc="last")
+    c, e = (x.reindex(idx).reindex(columns=[1, 2]) for x in (c, e))
+    return np.log(c[2] / c[1]).where(e[1] == e[2]).rename("gift_night_ret")  # same contract only
