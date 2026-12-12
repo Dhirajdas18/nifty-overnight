@@ -23,6 +23,7 @@ dev = ["pytest>=8", "ruff>=0.8"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = [".claude", ".superpowers"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B"]
