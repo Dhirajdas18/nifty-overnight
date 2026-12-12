@@ -26,7 +26,7 @@ def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.Da
     o = o[(o["expiry"] >= o["next_date"]) & (o["contracts"] > 0) & (o["close"] > 0)]
     o = o[o["expiry"] == o.groupby("date")["expiry"].transform("min")]
     leg = o.pivot_table(index=["date", "expiry", "strike"], columns="opt_type", values="close")
-    leg = leg.dropna(subset=["CE", "PE"]).reset_index()
+    leg = leg.reindex(columns=["CE", "PE"]).dropna().reset_index()
     leg["spot"] = leg["date"].map(spot)
     leg = leg.dropna(subset=["spot"])
     leg["d"] = (leg["strike"] - leg["spot"]).abs()
