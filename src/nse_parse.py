@@ -1,6 +1,9 @@
 import io
+import zipfile
 
 import pandas as pd
+
+from src.regimes import UDIFF_START
 
 KEEP_INDICES = {"Nifty 50", "Nifty Bank", "India VIX"}
 RENAMED = {"cnx nifty": "Nifty 50", "cnx bank": "Nifty Bank"}
@@ -45,3 +48,107 @@ def parse_participant(d, raw: bytes):
         df[c] = pd.to_numeric(df[c].astype(str).str.replace(",", "").str.strip(),
                               errors="coerce").astype("float64")
     return df[["client_type", *PART_COLS]].reset_index(drop=True)
+
+
+FO_SYMBOLS = {"NIFTY", "BANKNIFTY"}
+OPT_BAND = 0.05      # keep strikes within +-5% of the day's Nifty 50 close
+OPT_EXPIRIES = 2
+CM_TOP_N = 200
+_BASE = "https://nsearchives.nseindia.com"
+_NUM = ["open", "high", "low", "close", "last", "contracts", "oi"]
+# source column per clean column: (new UDiFF, old)
+_FO_COLS = {
+    "symbol": ("TckrSymb", "SYMBOL"), "expiry": ("XpryDt", "EXPIRY_DT"),
+    "strike": ("StrkPric", "STRIKE_PR"), "opt_type": ("OptnTp", "OPTION_TYP"),
+    "open": ("OpnPric", "OPEN"), "high": ("HghPric", "HIGH"), "low": ("LwPric", "LOW"),
+    "close": ("ClsPric", "CLOSE"), "last": ("LastPric", None),
+    "contracts": ("TtlTradgVol", "CONTRACTS"), "oi": ("OpnIntrst", "OPEN_INT"),
+    "underlying": ("UndrlygPric", None),
+}
+
+
+def _mon(d):
+    return pd.Timestamp(d).strftime("%b").upper()
+
+
+def _new(d):
+    return pd.Timestamp(d) >= UDIFF_START
+
+
+def url_fo(d):
+    if _new(d):
+        return f"{_BASE}/content/fo/BhavCopy_NSE_FO_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
+    m = _mon(d)
+    return f"{_BASE}/content/historical/DERIVATIVES/{d:%Y}/{m}/fo{d:%d}{m}{d:%Y}bhav.csv.zip"
+
+
+def url_cm(d):
+    if _new(d):
+        return f"{_BASE}/content/cm/BhavCopy_NSE_CM_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
+    m = _mon(d)
+    return f"{_BASE}/content/historical/EQUITIES/{d:%Y}/{m}/cm{d:%d}{m}{d:%Y}bhav.csv.zip"
+
+
+def _read_zip_csv(raw: bytes):
+    if not raw.startswith(b"PK"):
+        return None
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        df = pd.read_csv(z.open(z.namelist()[0]), low_memory=False)
+    df.columns = df.columns.astype(str).str.strip()
+    return df  # extra "Unnamed" columns (trailing comma, re-written files) are never selected
+
+
+def parse_fo(d, raw: bytes, nifty_close: float):
+    df = _read_zip_csv(raw)
+    if df is None:
+        return None
+    new = _new(d)
+    if new:
+        fut_t, opt_t, fmt = "IDF", "IDO", "%Y-%m-%d"
+        tp = df["FinInstrmTp"]
+    else:
+        fut_t, opt_t, fmt = "FUTIDX", "OPTIDX", "%d-%b-%Y"
+        tp = df["INSTRUMENT"]
+    tp = tp.astype(str).str.strip()
+    sym = df[_FO_COLS["symbol"][0 if new else 1]].astype(str).str.strip()
+    keep = sym.isin(FO_SYMBOLS) & tp.isin([fut_t, opt_t])
+    out = pd.DataFrame({"date": pd.Timestamp(d).normalize()}, index=df.index)
+    for k, cols in _FO_COLS.items():
+        c = cols[0] if new else cols[1]
+        out[k] = df[c] if c else float("nan")
+    out["symbol"] = sym
+    out["expiry"] = pd.to_datetime(out["expiry"], format=fmt)
+    for c in [*_NUM, "strike", "underlying"]:
+        out[c] = pd.to_numeric(out[c], errors="coerce").astype("float64")
+    if not new:  # old CLOSE of a future differs from SETTLE_PR; settlement is the half-hour VWAP
+        settle = pd.to_numeric(df["SETTLE_PR"], errors="coerce")
+        out["close"] = out["close"].where(tp != fut_t, settle)
+    fut = out[keep & (tp == fut_t)].drop(columns=["strike", "opt_type", "underlying"])
+    opt = out[keep & (tp == opt_t) & (sym == "NIFTY")].copy()
+    opt["opt_type"] = opt["opt_type"].astype(str).str.strip()
+    live = sorted(opt.loc[opt["expiry"] >= out["date"].iloc[0], "expiry"].unique())
+    opt = opt[opt["expiry"].isin(live[:OPT_EXPIRIES])]
+    opt = opt[(opt["strike"] - nifty_close).abs() <= OPT_BAND * nifty_close]
+    return fut.reset_index(drop=True), opt.reset_index(drop=True)
+
+
+def parse_cm(d, raw: bytes):
+    df = _read_zip_csv(raw)
+    if df is None:
+        return None
+    if _new(d):
+        df = df[df["FinInstrmTp"] == "STK"]
+        m = {"TckrSymb": "symbol", "SctySrs": "series", "OpnPric": "open", "HghPric": "high",
+             "LwPric": "low", "ClsPric": "close", "PrvsClsgPric": "prev_close",
+             "TtlTrfVal": "turnover"}
+    else:
+        m = {"SYMBOL": "symbol", "SERIES": "series", "OPEN": "open", "HIGH": "high", "LOW": "low",
+             "CLOSE": "close", "PREVCLOSE": "prev_close", "TOTTRDVAL": "turnover"}
+    out = df[list(m)].rename(columns=m)
+    out = out[out["series"].astype(str).str.strip() == "EQ"].drop(columns="series")
+    out["symbol"] = out["symbol"].astype(str).str.strip()
+    for c in out.columns[1:]:
+        out[c] = pd.to_numeric(out[c], errors="coerce").astype("float64")
+    out = out.nlargest(CM_TOP_N, "turnover")
+    out.insert(0, "date", pd.Timestamp(d).normalize())
+    return out.reset_index(drop=True)
