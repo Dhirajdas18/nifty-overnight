@@ -49,3 +49,16 @@ def test_update_5m_converts_utc_to_ist(monkeypatch, tmp_path):
     yahoo.update_5m(tmp_path)
     ts = pd.read_parquet(tmp_path / "nifty_5m.parquet").ts
     assert ts.iloc[0] == pd.Timestamp("2026-12-11 09:15")
+
+
+def test_download_daily_mixed_tz_keeps_local_dates(monkeypatch):
+    zones = {"JP": "Asia/Tokyo", "US": "America/New_York", "IN": "Asia/Kolkata"}
+    cols = pd.MultiIndex.from_product([list(zones), ["Open", "High", "Low", "Close"]])
+    idx = pd.Index([pd.Timestamp("2026-12-10", tz=z) for z in zones.values()], dtype=object)
+    fake = pd.DataFrame(np.nan, index=idx, columns=cols)  # mixed-tz object index, NaN-padded
+    for r, k in enumerate(zones):
+        fake.iloc[r, fake.columns.get_level_values(0) == k] = 1.0
+    monkeypatch.setattr(yahoo.yf, "download", lambda t, **kw: fake)
+    out = yahoo.download_daily(list(zones), "2026-12-01")
+    assert str(out.date.dtype).startswith("datetime64")
+    assert (out.date == pd.Timestamp("2026-12-10")).all() and len(out) == 3

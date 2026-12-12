@@ -24,18 +24,18 @@ def _download(tickers, retries=3, pause=5.0, **kw):
     raise RuntimeError(f"yahoo: no data for {', '.join(bad)}")
 
 
-def _long(df, tickers, ts_col):
+def _long(df, tickers, ts_col, tz=None):
+    """Long frame. tz set: convert bars to that zone; None: keep each ticker's own local time."""
     parts = []
     for t in tickers:
         x = df[t][["Open", "High", "Low", "Close"]].dropna(how="all")
         x.columns = ["open", "high", "low", "close"]
-        x.index.name = ts_col
+        idx = pd.DatetimeIndex(x.index)
+        if idx.tz is not None:
+            idx = (idx.tz_convert(tz) if tz else idx).tz_localize(None)
+        x.index = idx.rename(ts_col)
         parts.append(x.reset_index().assign(ticker=t))
-    out = pd.concat(parts, ignore_index=True)
-    out[ts_col] = pd.to_datetime(out[ts_col])
-    if out[ts_col].dt.tz is not None:
-        out[ts_col] = out[ts_col].dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
-    return out
+    return pd.concat(parts, ignore_index=True)
 
 
 def download_daily(tickers=TICKERS, start="2007-01-01") -> pd.DataFrame:
@@ -48,7 +48,7 @@ def update_5m(clean=CLEAN) -> int:
     """Merge the last 60 days of ^NSEI 5-minute bars into nifty_5m.parquet; return rows added."""
     path = type(clean)(clean) / "nifty_5m.parquet"
     df = _download(["^NSEI"], period="60d", interval="5m")
-    new = _long(df, ["^NSEI"], "ts").drop(columns="ticker")
+    new = _long(df, ["^NSEI"], "ts", tz="Asia/Kolkata").drop(columns="ticker")
     old = pd.read_parquet(path) if path.exists() else new.iloc[0:0]
     both = pd.concat([old, new]).drop_duplicates("ts", keep="last").sort_values("ts")
     path.parent.mkdir(parents=True, exist_ok=True)
