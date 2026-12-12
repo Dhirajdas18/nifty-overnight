@@ -87,8 +87,9 @@ def run(clean=CLEAN, out=RESULTS) -> str:
                "legs contracts>0 and open>0 next session).")
     L = ["# Overnight short ATM straddle, NIFTY", "",
          "Unhedged, before brokerage. Sell at close (t), buy back at next session open. "
-         "Return = P&L / Nifty close. Net = gross - (statutory round trip + 2 x 0.5% "
-         "slippage) x entry premium. Special sessions excluded.", dropped, ""]
+         "Return = P&L / Nifty close. Net = gross minus per-leg costs: sell leg (entry date "
+         "statutory rate + 0.5% slippage) x entry premium, buy leg (exit date statutory rate "
+         "+ 0.5% slippage) x exit premium. Special sessions excluded.", dropped, ""]
     for nm, col in (("gross", "r_gross"), ("net", "r_net")):
         L += [f"## All nights ({nm})", ""]
         L += _table([("all", s.index == s.index)], s[col])

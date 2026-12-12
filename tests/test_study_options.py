@@ -1,8 +1,7 @@
 import pandas as pd
+import pytest
 
 from src.calendar import trading_days
-from src.config import SLIPPAGE
-from src.costs import rate_in_force
 from src.study_options import run, straddle_nights
 
 D = pd.to_datetime(["2025-03-03", "2025-03-04"])
@@ -41,22 +40,40 @@ def test_short_straddle_sign(tmp_path):
     assert n.r_gross < 0
 
 
-def test_net_cost_charged_per_leg_on_own_premium(tmp_path):
-    o, idx, cal = _setup(tmp_path)
-    o.loc[(o.date == D[0]) & (o.strike == 22000), "close"] = [100.0, 100.0]  # entry 200
-    df = straddle_nights(o, idx, cal)
+def test_net_cost_charged_per_leg_across_rate_change(tmp_path):
+    # entry (sell) 2026-03-31 premium 200; exit (buy) 2026-04-01 premium 300; spot 22010.
+    # sell leg, 2026-03-31: STT 0.001; stamp is buy-only -> 0; txn 0.0003503 + sebi 1e-6;
+    #   gst 0.18 * 0.0003513 = 0.000063234 -> 0.001414534; + slippage 0.005 = 0.006414534
+    #   x 200 = 1.2829068
+    # buy leg, 2026-04-01: STT is sell-only -> 0; stamp 3e-5; same txn+sebi+gst
+    #   -> 0.000444534; + slippage 0.005 = 0.005444534 x 300 = 1.6333602
+    # (the 2026-04-01 STT hike to 0.0015 would apply only to a sell leg on that date)
+    # gross -100; net = (-100 - 2.916267) / 22010 = -0.00467588673
+    d = pd.to_datetime(["2026-03-31", "2026-04-01"])
+    exp = pd.Timestamp("2026-04-07")
+    idx = pd.DataFrame({"date": d, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                        "close": [22010.0, 22000.0]})
+    o = _opt([(d[0], exp, 22000, "CE", 0, 100.0, 10), (d[0], exp, 22000, "PE", 0, 100.0, 10),
+              (d[1], exp, 22000, "CE", 150.0, 1, 10), (d[1], exp, 22000, "PE", 150.0, 1, 10)])
+    idx.to_parquet(tmp_path / "index_daily.parquet")
+    df = straddle_nights(o, idx, trading_days(tmp_path))
     n = df.iloc[0]
     assert n.entry == 200 and n.exit == 300
-
-    def leg(d, side):
-        r = {c: rate_in_force(d, "opt", c, side) for c in ("stt", "stamp", "txn", "sebi", "gst")}
-        ch = r["txn"] + r["sebi"]
-        return r["stt"] + r["stamp"] + ch + r["gst"] * ch
-
-    s = SLIPPAGE["opt"]
-    cost = (leg(D[0], "sell") + s) * 200 + (leg(D[1], "buy") + s) * 300
-    assert abs(n.r_net - (-100 - cost) / 22010) < 1e-12
+    assert n.r_net == pytest.approx(-0.00467588673, abs=1e-11)
     assert df.attrs == {"special": 0, "stale": 0}
+
+
+def test_drop_counts_stale_and_special(tmp_path):
+    d = pd.to_datetime(["2025-03-03", "2025-03-04", "2025-03-08"])  # Mon, Tue, Sat (special)
+    exp = pd.Timestamp("2025-03-13")
+    idx = pd.DataFrame({"date": d, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                        "close": 22000.0})
+    o = _opt([(d[0], exp, 22000, "CE", 0, 100.0, 10), (d[0], exp, 22000, "PE", 0, 90.0, 10),
+              (d[1], exp, 22000, "CE", 0.0, 1, 10), (d[1], exp, 22000, "PE", 5.0, 1, 10),
+              (d[1], exp, 22000, "CE", 0, 100.0, 10), (d[1], exp, 22000, "PE", 0, 90.0, 10)])
+    idx.to_parquet(tmp_path / "index_daily.parquet")
+    df = straddle_nights(o, idx, trading_days(tmp_path))
+    assert df.empty and df.attrs == {"special": 1, "stale": 1}
 
 
 def test_rejects_stale_exit_open(tmp_path):
