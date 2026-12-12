@@ -1,4 +1,5 @@
 name: study
+# Runs every study on the committed clean tables after each data run (any outcome) or on demand.
 on:
   workflow_run:
     workflows: [data]

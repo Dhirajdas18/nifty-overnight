@@ -1,4 +1,5 @@
 name: bars
+# Weekdays 17:00 IST: append the latest five-minute Nifty bars (Yahoo keeps only ~60 days).
 on:
   schedule:
     - cron: "30 11 * * 1-5"
