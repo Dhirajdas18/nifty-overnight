@@ -4,9 +4,17 @@ version = "0.2.0"
 description = "NIFTY/SENSEX overnight gap research: forecasts, tradability and costs"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "numpy>=1.26", "pandas>=2.2", "pyarrow>=16", "scipy>=1.13",
-  "scikit-learn>=1.5", "statsmodels>=0.14", "arch>=7.0", "xgboost>=2.1",
-  "yfinance>=0.2.50", "matplotlib>=3.9",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "pyarrow>=16",
+  "scipy>=1.13",
+  "scikit-learn>=1.5",
+  "statsmodels>=0.14",
+  "arch>=7.0",
+  "xgboost>=2.1",
+  "yfinance>=0.2.50",
+  "matplotlib>=3.9",
+  "requests>=2.34.2",
 ]
 
 [dependency-groups]

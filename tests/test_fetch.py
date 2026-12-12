@@ -54,3 +54,16 @@ def test_fetch_days_resumes(tmp_path, monkeypatch):
     status = (tmp_path / "_status" / "t.txt").read_text()
     assert "2026-12-10 missing" in status and "2026-12-12" not in status
     assert len(pd.read_parquet(tmp_path / "t.parquet")) == 3
+
+
+def test_unparseable_200_raises_and_keeps_progress(tmp_path, monkeypatch):
+    monkeypatch.setattr(store.http, "get",
+                        lambda url, session=None: b"<html>Access Denied</html>" if "12-11" in url
+                        else b"ok")
+    parse = lambda d, raw: pd.DataFrame({"v": [1.0]}) if raw == b"ok" else None  # noqa: E731
+    with pytest.raises(http.FetchError, match="2026-12-11"):
+        store.fetch_days("t", lambda d: d.isoformat(), parse, date(2026, 12, 9),
+                         date(2026, 12, 14), 5, clean=tmp_path, pause=0)
+    status = (tmp_path / "_status" / "t.txt").read_text()
+    assert status == "2026-12-09 ok\n2026-12-10 ok\n"  # progress saved, 12-11 not marked missing
+    assert len(pd.read_parquet(tmp_path / "t.parquet")) == 2
