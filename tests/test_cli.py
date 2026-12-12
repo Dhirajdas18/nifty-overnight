@@ -165,3 +165,35 @@ def test_yahoo_refuses_shrinking_table(tmp_path, monkeypatch):
     monkeypatch.setattr(yahoo, "download_daily", lambda: old.iloc[:1])
     with pytest.raises(RuntimeError, match=r"\^N225"):
         yahoo.refresh_daily(tmp_path)
+
+
+def test_data_workflow_commands_parse(tmp_path):
+    import shlex
+    from pathlib import Path
+
+    import yaml
+
+    wf = yaml.safe_load((Path(__file__).parents[1] / ".github/workflows/data.yml").read_text())
+    seen = []
+    for job in wf["jobs"].values():
+        combos = job.get("strategy", {}).get("matrix", {}).get("include", [{}])
+        for combo in combos:
+            for step in job["steps"]:
+                run = step.get("run", "")
+                if "src.cli" not in run:
+                    continue
+                for k, v in combo.items():
+                    run = run.replace("${{ matrix.%s }}" % k, str(v))
+                assert "${{" not in run, run
+                argv = shlex.split(run.split("src.cli", 1)[1])
+                seen.append(cli.parse(argv).dataset)
+    assert sorted(seen) == sorted(["index", "participant", "fo", "cm", "gift", "yahoo"])
+
+
+def test_report_skip_keeps_existing_result(tmp_path, capsys):
+    out = tmp_path / "res"
+    out.mkdir()
+    (out / "futures.md").write_text("real result\n")
+    cli.report("futures", tmp_path, out)
+    assert (out / "futures.md").read_text() == "real result\n"
+    assert "skipped" in capsys.readouterr().out

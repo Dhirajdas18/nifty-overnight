@@ -181,7 +181,7 @@ Statutory costs only, dated in `src/cost_schedule.csv` (STT, stamp duty, NSE tra
 | NSE transaction charge | futures, options | 2010-01-01 to 2021-01-01 | rate before 2021 |
 | SEBI fee | futures, options | 2010-01-01 onward | confirmed only as the current rate, earlier history not checked |
 | GST on charges | futures, options | 2010-01-01 to 2017-07-01 | service tax was lower than the 18% used |
-| STT (sell) | futures | 2010-01-01 to 2023-04-01 | earlier dates not checked |
+| STT (sell) | futures | 2010-01-01 to 2023-04-01 | earlier dates not checked (the csv does not mark this UNVERIFIED) |
 
 ## Cloud pipeline (official data)
 

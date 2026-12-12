@@ -43,19 +43,23 @@ jobs:
       matrix:
         include:
           - ds: participant
+            args: --max-minutes 300
             paths: |
               participant.parquet
               _status/participant.txt
           - ds: fo
+            args: --max-minutes 300
             paths: |
               fut_daily.parquet
               opt_daily.parquet
               _status/fut_daily.txt
           - ds: cm
+            args: --max-minutes 300
             paths: |
               cm_daily.parquet
               _status/cm_daily.txt
           - ds: gift
+            args: --max-minutes 300
             paths: |
               gift_s1.parquet
               gift_s2.parquet
@@ -63,6 +67,7 @@ jobs:
               _status/gift_s1.txt
               _status/gift_s2.txt
           - ds: yahoo
+            args: ""
             paths: |
               yahoo_daily.parquet
     steps:
@@ -74,7 +79,7 @@ jobs:
           name: data-index
           path: data/clean
         continue-on-error: true
-      - run: uv run python -m src.cli fetch ${{ matrix.ds }} --max-minutes 300
+      - run: uv run python -m src.cli fetch ${{ matrix.ds }} ${{ matrix.args }}
       - name: Stage files
         if: always()
         env:

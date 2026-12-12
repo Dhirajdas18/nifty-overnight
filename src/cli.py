@@ -102,9 +102,6 @@ def _fetch_gift(start, end, minutes, clean):
 def fetch(dataset, start, minutes, clean=CLEAN, end=None):
     clean = Path(clean)
     end = end or date.today()
-    if dataset in ("yahoo", "bars"):
-        if start is not None or minutes is not None:
-            raise SystemExit(f"--start/--max-minutes do not apply to {dataset}")
     start = start or NSE_START
     minutes = 300 if minutes is None else minutes
     if dataset == "yahoo":
@@ -131,12 +128,17 @@ def report(name, clean=CLEAN, out=RESULTS):
         except FileNotFoundError as e:  # input table not fetched yet: skip, don't fail the run
             m = re.search(r"(\w+)\.parquet", f"{e.filename} {e}")
             table = m[1] if m else "input"
-            Path(out).mkdir(parents=True, exist_ok=True)
-            (Path(out) / f"{n}.md").write_text(f"skipped: {table} missing\n")
+            msg = f"skipped: {table} missing\n"
+            target = Path(out) / f"{n}.md"
+            if target.exists():  # keep the last real result
+                print(f"{n} {msg}", end="")
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(msg)
         print("wrote", Path(out) / f"{n}.md")
 
 
-def main(argv=None):
+def build_parser():
     p = argparse.ArgumentParser(prog="python -m src.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch")
@@ -145,7 +147,20 @@ def main(argv=None):
     f.add_argument("--max-minutes", type=float)
     r = sub.add_parser("report")
     r.add_argument("name", choices=[*REPORTS, "all"])
+    return p
+
+
+def parse(argv=None):
+    p = build_parser()
     a = p.parse_args(argv)
+    if a.cmd == "fetch" and a.dataset in ("yahoo", "bars") and (
+            a.start is not None or a.max_minutes is not None):
+        p.error(f"--start/--max-minutes do not apply to {a.dataset}")
+    return a
+
+
+def main(argv=None):
+    a = parse(argv)
     if a.cmd == "fetch":
         fetch(a.dataset, a.start, a.max_minutes)
     else:
