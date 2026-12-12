@@ -1,7 +1,7 @@
 """python -m src.cli fetch <dataset> | report <name>."""
 import argparse
 import functools
-import time
+import re
 from datetime import date
 from pathlib import Path
 
@@ -43,7 +43,6 @@ REPORTS = {
     "close": closecheck.run,
 }
 FETCH_CHOICES = ["index", "participant", "fo", "cm", "gift", "yahoo", "bars"]
-CHUNK_DAYS = 30  # fo: opt rows are flushed after each chunk, so a stop loses at most one chunk
 
 
 def _nodate(parse):
@@ -76,24 +75,15 @@ def _fetch_fo(start, end, minutes, clean):
         return fut.drop(columns="date")
 
     def flush():
-        frames, opt_buf[:] = list(opt_buf), []
-        if not frames:
+        if not opt_buf:
             return
         path = clean / "opt_daily.parquet"
         old = [pd.read_parquet(path)] if path.exists() else []
-        df = pd.concat([*old, *frames], ignore_index=True).drop_duplicates()
+        df = pd.concat([*old, *opt_buf], ignore_index=True).drop_duplicates()
         _atomic_parquet(df, path)
+        opt_buf.clear()  # only after the write succeeded
 
-    deadline = time.monotonic() + minutes * 60
-    d = start
-    while d <= end and time.monotonic() < deadline:
-        e = min(end, d + pd.Timedelta(days=CHUNK_DAYS - 1).to_pytimedelta())
-        try:
-            fetch_days("fut_daily", url_fo, parse, d, e, (deadline - time.monotonic()) / 60,
-                       clean=clean)
-        finally:
-            flush()
-        d = e + pd.Timedelta(days=1).to_pytimedelta()
+    fetch_days("fut_daily", url_fo, parse, start, end, minutes, clean=clean, before_save=flush)
 
 
 def _fetch_gift(start, end, minutes, clean):
@@ -112,8 +102,13 @@ def _fetch_gift(start, end, minutes, clean):
 def fetch(dataset, start, minutes, clean=CLEAN, end=None):
     clean = Path(clean)
     end = end or date.today()
+    if dataset in ("yahoo", "bars"):
+        if start is not None or minutes is not None:
+            raise SystemExit(f"--start/--max-minutes do not apply to {dataset}")
+    start = start or NSE_START
+    minutes = 300 if minutes is None else minutes
     if dataset == "yahoo":
-        _atomic_parquet(yahoo.download_daily(), clean / "yahoo_daily.parquet")
+        yahoo.refresh_daily(clean)
     elif dataset == "bars":
         print(f"nifty_5m: +{yahoo.update_5m(clean)} rows")
     elif dataset == "fo":
@@ -131,7 +126,13 @@ def fetch(dataset, start, minutes, clean=CLEAN, end=None):
 
 def report(name, clean=CLEAN, out=RESULTS):
     for n in (REPORTS if name == "all" else [name]):
-        REPORTS[n](clean, out)
+        try:
+            REPORTS[n](clean, out)
+        except FileNotFoundError as e:  # input table not fetched yet: skip, don't fail the run
+            m = re.search(r"(\w+)\.parquet", f"{e.filename} {e}")
+            table = m[1] if m else "input"
+            Path(out).mkdir(parents=True, exist_ok=True)
+            (Path(out) / f"{n}.md").write_text(f"skipped: {table} missing\n")
         print("wrote", Path(out) / f"{n}.md")
 
 
@@ -140,8 +141,8 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch")
     f.add_argument("dataset", choices=FETCH_CHOICES)
-    f.add_argument("--start", type=date.fromisoformat, default=NSE_START)
-    f.add_argument("--max-minutes", type=float, default=300)
+    f.add_argument("--start", type=date.fromisoformat)
+    f.add_argument("--max-minutes", type=float)
     r = sub.add_parser("report")
     r.add_argument("name", choices=[*REPORTS, "all"])
     a = p.parse_args(argv)

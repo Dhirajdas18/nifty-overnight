@@ -19,13 +19,19 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --no-dev
       - run: uv run python -m src.cli fetch index --max-minutes 300
+      - name: Stage files
+        if: always()
+        run: |
+          mkdir -p stage data/clean
+          cd data/clean
+          for f in index_daily.parquet _status/index_daily.txt; do
+            [ -f "$f" ] && cp --parents "$f" ../../stage/ || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: data-index
-          path: |
-            data/clean/index_daily.parquet
-            data/clean/_status/index_daily.txt
+          path: stage
           if-no-files-found: ignore
   fetch:
     needs: index
@@ -38,27 +44,27 @@ jobs:
         include:
           - ds: participant
             paths: |
-              data/clean/participant.parquet
-              data/clean/_status/participant.txt
+              participant.parquet
+              _status/participant.txt
           - ds: fo
             paths: |
-              data/clean/fut_daily.parquet
-              data/clean/opt_daily.parquet
-              data/clean/_status/fut_daily.txt
+              fut_daily.parquet
+              opt_daily.parquet
+              _status/fut_daily.txt
           - ds: cm
             paths: |
-              data/clean/cm_daily.parquet
-              data/clean/_status/cm_daily.txt
+              cm_daily.parquet
+              _status/cm_daily.txt
           - ds: gift
             paths: |
-              data/clean/gift_s1.parquet
-              data/clean/gift_s2.parquet
-              data/clean/gift_daily.parquet
-              data/clean/_status/gift_s1.txt
-              data/clean/_status/gift_s2.txt
+              gift_s1.parquet
+              gift_s2.parquet
+              gift_daily.parquet
+              _status/gift_s1.txt
+              _status/gift_s2.txt
           - ds: yahoo
             paths: |
-              data/clean/yahoo_daily.parquet
+              yahoo_daily.parquet
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -69,11 +75,21 @@ jobs:
           path: data/clean
         continue-on-error: true
       - run: uv run python -m src.cli fetch ${{ matrix.ds }} --max-minutes 300
+      - name: Stage files
+        if: always()
+        env:
+          PATHS: ${{ matrix.paths }}
+        run: |
+          mkdir -p stage data/clean
+          cd data/clean
+          for f in $PATHS; do
+            [ -f "$f" ] && cp --parents "$f" ../../stage/ || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: data-${{ matrix.ds }}
-          path: ${{ matrix.paths }}
+          path: stage
           if-no-files-found: ignore
   commit:
     needs: [index, fetch]

@@ -16,13 +16,14 @@ def _atomic(path, write):
 
 
 def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: float,
-               clean=CLEAN, pause: float = PAUSE) -> dict:
+               clean=CLEAN, pause: float = PAUSE, before_save=None) -> dict:
     """Fetch weekdays in [start, end] not yet in the status file; append parsed rows to parquet.
 
     Only HTTP 404 is logged `missing`; any other failure (incl. a 200 parse_fn rejects with None)
     raises.
     parse_fn returning an empty DataFrame is a valid file with no rows: logged `ok`, nothing stored.
     Status and parquet are saved every 25 days and on exit, so a stop loses nothing.
+    before_save() runs before each save, so side tables can be on disk before any day is marked ok.
     """
     clean = type(clean)(clean)
     (clean / "_status").mkdir(parents=True, exist_ok=True)
@@ -34,6 +35,8 @@ def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: f
     session = requests.Session()
 
     def save():
+        if before_save:
+            before_save()
         if frames:
             old = pd.read_parquet(ppath) if ppath.exists() else None
             df = pd.concat(([old] if old is not None else []) + frames, ignore_index=True)

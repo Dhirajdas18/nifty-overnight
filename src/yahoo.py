@@ -55,3 +55,18 @@ def update_5m(clean=CLEAN) -> int:
     both.to_parquet(path.with_name(path.name + ".tmp"), index=False)
     path.with_name(path.name + ".tmp").replace(path)
     return len(both) - len(old)
+
+
+def refresh_daily(clean=CLEAN) -> None:
+    """Rewrite yahoo_daily.parquet; refuse if any ticker would end up with fewer rows."""
+    path = type(clean)(clean) / "yahoo_daily.parquet"
+    new = download_daily()
+    if path.exists():
+        old = pd.read_parquet(path).groupby("ticker").size()
+        cnt = new.groupby("ticker").size().reindex(old.index, fill_value=0)
+        short = [f"{t} ({cnt[t]} < {old[t]})" for t in old.index if cnt[t] < old[t]]
+        if short:
+            raise RuntimeError(f"yahoo: new download has fewer rows for {', '.join(short)}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new.to_parquet(path.with_name(path.name + ".tmp"), index=False)
+    path.with_name(path.name + ".tmp").replace(path)

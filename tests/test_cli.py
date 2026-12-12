@@ -106,3 +106,62 @@ def test_fetch_index_then_fo_and_cm_from_fixtures(tmp_path, monkeypatch):
     assert len(fut) and (fut["date"] == pd.Timestamp(d)).all()
     assert (c / "opt_daily.parquet").exists() and len(pd.read_parquet(c / "cm_daily.parquet"))
     assert (c / "_status" / "fut_daily.txt").read_text() == "2026-12-11 ok\n"
+
+
+def test_fo_crash_never_leaves_ok_day_without_option_rows(tmp_path, monkeypatch):
+    from datetime import date
+
+    from src import store
+    from tests.conftest import FIX
+
+    d0 = date(2026, 12, 11)
+    c = tmp_path / "clean"
+    c.mkdir()
+    days = pd.bdate_range("2026-12-07", "2026-12-11")
+    pd.DataFrame({"date": days, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                  "close": 25000.0}).to_parquet(c / "index_daily.parquet")
+    calls = []
+
+    def fake_get(url, session=None, **kw):
+        calls.append(url)
+        return (FIX / "fo_new_20261211.zip").read_bytes()
+
+    real = cli.parse_fo
+
+    def flaky(d, raw, close):
+        if len(calls) == 4:  # crash on the 4th day, after earlier days were parsed
+            raise RuntimeError("boom")
+        out = real(d, raw, close)
+        return out[0].assign(date=pd.Timestamp(d)), out[1].assign(date=pd.Timestamp(d))
+
+    monkeypatch.setattr(store.http, "get", fake_get)
+    monkeypatch.setattr(cli, "parse_fo", flaky)
+    monkeypatch.setattr(store, "PAUSE", 0)
+    with pytest.raises(RuntimeError, match="boom"):
+        cli.fetch("fo", date(2026, 12, 7), 1, clean=c, end=d0)
+    ok = [ln.split()[0] for ln in (c / "_status" / "fut_daily.txt").read_text().splitlines()]
+    assert ok == ["2026-12-07", "2026-12-08", "2026-12-09"]
+    opt = pd.read_parquet(c / "opt_daily.parquet")
+    assert set(opt["date"].dt.strftime("%Y-%m-%d")) == set(ok)
+
+
+def test_report_skips_missing_table(tmp_path):
+    cli.report("futures", tmp_path, tmp_path / "res")
+    assert (tmp_path / "res" / "futures.md").read_text() == "skipped: fut_daily missing\n"
+
+
+def test_yahoo_bars_reject_start_and_minutes():
+    for ds in ("yahoo", "bars"):
+        with pytest.raises(SystemExit):
+            cli.main(["fetch", ds, "--max-minutes", "5"])
+
+
+def test_yahoo_refuses_shrinking_table(tmp_path, monkeypatch):
+    from src import yahoo
+
+    old = pd.DataFrame({"date": pd.to_datetime(["2020-01-01", "2020-01-02"]), "ticker": "^N225",
+                        "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0})
+    old.to_parquet(tmp_path / "yahoo_daily.parquet")
+    monkeypatch.setattr(yahoo, "download_daily", lambda: old.iloc[:1])
+    with pytest.raises(RuntimeError, match=r"\^N225"):
+        yahoo.refresh_daily(tmp_path)

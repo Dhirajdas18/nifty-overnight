@@ -172,7 +172,16 @@ nifty_sensex_overnight_quant/
 
 ## Costs
 
-Statutory costs only, dated in `src/cost_schedule.csv` (STT, stamp duty, NSE transaction charges, SEBI fee, GST on charges). Brokerage is excluded. Slippage is added separately from `config.SLIPPAGE`. Rows marked `UNVERIFIED` could not be sourced and are listed in the build report.
+Statutory costs only, dated in `src/cost_schedule.csv` (STT, stamp duty, NSE transaction charges, SEBI fee, GST on charges). Brokerage is excluded. Slippage is added separately from `config.SLIPPAGE`. Rows marked `UNVERIFIED` could not be sourced; they are:
+
+| Component | Instrument | Date range | What is unverified |
+|---|---|---|---|
+| STT (sell) | options | 2010-01-01 to 2016-04-01 | 0.017% rate, from memory; 2016-04-01 start date also unverified |
+| Stamp duty (buy) | futures, options | 2010-01-01 to 2020-07-01 | state-wise duty replaced by one assumed uniform rate |
+| NSE transaction charge | futures, options | 2010-01-01 to 2021-01-01 | rate before 2021 |
+| SEBI fee | futures, options | 2010-01-01 onward | confirmed only as the current rate, earlier history not checked |
+| GST on charges | futures, options | 2010-01-01 to 2017-07-01 | service tax was lower than the 18% used |
+| STT (sell) | futures | 2010-01-01 to 2023-04-01 | earlier dates not checked |
 
 ## Cloud pipeline (official data)
 
