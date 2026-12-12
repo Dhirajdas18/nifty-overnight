@@ -5,11 +5,18 @@ import pandas as pd
 
 from .calendar import trading_days
 from .config import CLEAN, HOLDOUT_START, RESULTS, SLIPPAGE
-from .costs import round_trip
+from .costs import rate_in_force
 from .evaluation import nw_mean_t
 from .regimes import regime_label
 
 COLS = ["date", "expiry", "strike", "entry", "exit", "r_gross", "r_net"]
+
+
+def _leg(date, side: str) -> float:
+    """Statutory cost of one option leg as a fraction of its own premium."""
+    r = {c: rate_in_force(date, "opt", c, side) for c in ("stt", "stamp", "txn", "sebi", "gst")}
+    ch = r["txn"] + r["sebi"]
+    return r["stt"] + r["stamp"] + ch + r["gst"] * ch
 
 
 def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.DataFrame:
@@ -17,11 +24,14 @@ def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.Da
 
     Strike: nearest to Nifty 50 close among strikes with both CE and PE at t (no fallback
     to another strike if the ATM one is stale next day: the night is dropped).
-    Costs, as a fraction of the entry premium: statutory round_trip(buy=exit date,
-    sell=entry date, "opt") + 2 * SLIPPAGE["opt"] * slip_mult. Brokerage excluded."""
+    Costs per leg on its own premium: sell-leg statutory rate (entry date) x entry premium
+    + buy-leg rate (exit date) x exit premium + SLIPPAGE["opt"] * slip_mult on each premium.
+    Brokerage excluded. Returns are P&L / Nifty close. Dropped-night counts in .attrs."""
     spot = index_daily[index_daily["index"] == "Nifty 50"].set_index("date")["close"]
-    cal = calendar[~calendar["special"] & calendar["next_date"].notna()]
-    cal = cal[~cal["next_date"].map(calendar["special"]).fillna(True).astype(bool)]
+    cal = calendar[calendar["next_date"].notna()]
+    ok = ~cal["special"] & ~cal["next_date"].map(calendar["special"]).fillna(True).astype(bool)
+    n_special = int((~ok).sum())
+    cal = cal[ok]
     o = opt.merge(cal[["next_date"]], left_on="date", right_index=True)
     o = o[(o["expiry"] >= o["next_date"]) & (o["contracts"] > 0) & (o["close"] > 0)]
     o = o[o["expiry"] == o.groupby("date")["expiry"].transform("min")]
@@ -39,10 +49,14 @@ def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.Da
     ex = (ex["CE"] + ex["PE"]).rename("exit").reset_index().rename(columns={"date": "next_date"})
     n = atm.merge(ex, on=["next_date", "expiry", "strike"])
     n["r_gross"] = (n["entry"] - n["exit"]) / n["spot"]
-    stat = [round_trip(b, s, "opt") for b, s in zip(n["next_date"], n["date"], strict=True)]
-    cost = (np.array(stat) + 2 * SLIPPAGE["opt"] * slip_mult) * n["entry"]
+    sell = np.array([_leg(d, "sell") for d in n["date"]])
+    buy = np.array([_leg(d, "buy") for d in n["next_date"]])
+    slip = SLIPPAGE["opt"] * slip_mult
+    cost = (sell + slip) * n["entry"] + (buy + slip) * n["exit"]
     n["r_net"] = n["r_gross"] - cost / n["spot"]
-    return n.sort_values("date")[COLS].reset_index(drop=True)
+    n = n.sort_values("date")[COLS].reset_index(drop=True)
+    n.attrs = {"special": n_special, "stale": len(atm) - len(n)}
+    return n
 
 
 def _row(name, r) -> str:
@@ -68,10 +82,13 @@ def run(clean=CLEAN, out=RESULTS) -> str:
     out.mkdir(parents=True, exist_ok=True)
     nights.to_csv(out / "options.csv", index=False)
     s = nights.set_index("date")
+    dropped = (f"Dropped: {nights.attrs['special']} nights by special-session exclusion, "
+               f"{nights.attrs['stale']} by the stale-exit filter (no ATM strike with both "
+               "legs contracts>0 and open>0 next session).")
     L = ["# Overnight short ATM straddle, NIFTY", "",
          "Unhedged, before brokerage. Sell at close (t), buy back at next session open. "
          "Return = P&L / Nifty close. Net = gross - (statutory round trip + 2 x 0.5% "
-         "slippage) x entry premium. Special sessions excluded.", ""]
+         "slippage) x entry premium. Special sessions excluded.", dropped, ""]
     for nm, col in (("gross", "r_gross"), ("net", "r_net")):
         L += [f"## All nights ({nm})", ""]
         L += _table([("all", s.index == s.index)], s[col])

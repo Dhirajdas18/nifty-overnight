@@ -2,7 +2,7 @@ import pandas as pd
 
 from src.calendar import trading_days
 from src.config import SLIPPAGE
-from src.costs import round_trip
+from src.costs import rate_in_force
 from src.study_options import run, straddle_nights
 
 D = pd.to_datetime(["2025-03-03", "2025-03-04"])
@@ -14,7 +14,7 @@ def _opt(rows):
     return pd.DataFrame(rows, columns=cols)
 
 
-def _setup(tmp_path, exit_open=(3.0, 2.0), exit_contracts=10):
+def _setup(tmp_path, exit_open=(150.0, 150.0), exit_contracts=10):
     idx = pd.DataFrame({"date": D, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
                         "close": [22010.0, 22000.0]})
     rows = []
@@ -35,11 +35,28 @@ def test_picks_atm_strike(tmp_path):
 
 
 def test_short_straddle_sign(tmp_path):
-    o, idx, cal = _setup(tmp_path)
+    o, idx, cal = _setup(tmp_path)  # entry 190, exit 300 -> loses money
     n = straddle_nights(o, idx, cal).iloc[0]
-    assert n.entry == 190 and n.exit == 5 and n.r_gross == 185 / 22010 > 0
-    cost = (round_trip(D[1], D[0], "opt") + 2 * SLIPPAGE["opt"]) * 190
-    assert abs(n.r_net - (185 - cost) / 22010) < 1e-12
+    assert n.entry == 190 and n.exit == 300 and n.r_gross == -110 / 22010
+    assert n.r_gross < 0
+
+
+def test_net_cost_charged_per_leg_on_own_premium(tmp_path):
+    o, idx, cal = _setup(tmp_path)
+    o.loc[(o.date == D[0]) & (o.strike == 22000), "close"] = [100.0, 100.0]  # entry 200
+    df = straddle_nights(o, idx, cal)
+    n = df.iloc[0]
+    assert n.entry == 200 and n.exit == 300
+
+    def leg(d, side):
+        r = {c: rate_in_force(d, "opt", c, side) for c in ("stt", "stamp", "txn", "sebi", "gst")}
+        ch = r["txn"] + r["sebi"]
+        return r["stt"] + r["stamp"] + ch + r["gst"] * ch
+
+    s = SLIPPAGE["opt"]
+    cost = (leg(D[0], "sell") + s) * 200 + (leg(D[1], "buy") + s) * 300
+    assert abs(n.r_net - (-100 - cost) / 22010) < 1e-12
+    assert df.attrs == {"special": 0, "stale": 0}
 
 
 def test_rejects_stale_exit_open(tmp_path):
