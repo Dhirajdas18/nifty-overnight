@@ -1,6 +1,9 @@
 import numpy as np
 import pandas as pd
 
+from .calendar import trading_days
+from .config import CLEAN
+
 
 def make_dataset(index_name: str, own: pd.DataFrame, other: pd.DataFrame) -> pd.DataFrame:
     """
@@ -31,22 +34,14 @@ def make_dataset(index_name: str, own: pd.DataFrame, other: pd.DataFrame) -> pd.
         ma = d["Close"].rolling(w).mean()
         d[f"ma_distance_{w}"] = d["Close"] / ma - 1
 
-    # Cross-index features, aligned by date. Missing sessions remain missing;
-    # do not forward-fill across a holiday and pretend it is a new observation.
-    aligned = d.join(o[["OTHER_Open", "OTHER_High", "OTHER_Low",
-                        "OTHER_Close", "OTHER_Volume"]], how="left")
-    aligned["other_close_ret"] = np.log(
-        aligned["OTHER_Close"] / aligned["OTHER_Close"].shift(1)
-    )
-    aligned["other_gap"] = np.log(
-        aligned["OTHER_Open"] / aligned["OTHER_Close"].shift(1)
-    )
-    aligned["other_intraday_ret"] = np.log(
-        aligned["OTHER_Close"] / aligned["OTHER_Open"]
-    )
-    aligned["cross_return_spread"] = (
-        aligned["close_ret_1"] - aligned["other_close_ret"]
-    )
+    # Cross-index features from the other index's own rows, then aligned by date.
+    # Missing sessions stay missing; no forward-fill across a holiday.
+    o["other_close_ret"] = np.log(o["OTHER_Close"] / o["OTHER_Close"].shift(1))
+    o["other_gap"] = np.log(o["OTHER_Open"] / o["OTHER_Close"].shift(1))
+    o["other_intraday_ret"] = np.log(o["OTHER_Close"] / o["OTHER_Open"])
+    aligned = d.join(o[["OTHER_Open", "OTHER_High", "OTHER_Low", "OTHER_Close", "OTHER_Volume",
+                        "other_close_ret", "other_gap", "other_intraday_ret"]], how="left")
+    aligned["cross_return_spread"] = aligned["close_ret_1"] - aligned["other_close_ret"]
 
     # Target is next available session's open relative to current close.
     aligned["target_gap"] = np.log(
@@ -56,3 +51,33 @@ def make_dataset(index_name: str, own: pd.DataFrame, other: pd.DataFrame) -> pd.
 
     # Do not use raw price levels or next-session fields as predictors.
     return aligned.replace([np.inf, -np.inf], np.nan)
+
+
+_NAMES = {"NIFTY": "Nifty 50", "BANKNIFTY": "Nifty Bank"}
+_OTHER = {"NIFTY": "SENSEX", "SENSEX": "NIFTY", "BANKNIFTY": "NIFTY"}
+
+
+def _prices(index: str, clean) -> pd.DataFrame:
+    if index == "SENSEX":
+        y = pd.read_parquet(f"{clean}/yahoo_daily.parquet")
+        d = y[y["ticker"] == "^BSESN"]
+    else:
+        i = pd.read_parquet(f"{clean}/index_daily.parquet")
+        d = i[i["index"] == _NAMES[index]]
+    d = d.drop_duplicates("date", keep="last").set_index("date").sort_index()
+    d = d[["open", "high", "low", "close"]]
+    d.columns = ["Open", "High", "Low", "Close"]
+    d["Volume"] = np.nan  # not in the official tables; never a feature
+    return d
+
+
+def build_dataset(index: str, clean=CLEAN) -> pd.DataFrame:
+    """Dataset on the official calendar (special sessions dropped). Rows missing from the
+    price source stay NaN, so the target never stretches over a missing day."""
+    cal = trading_days(clean)
+    cal = cal[~cal["special"]]
+    own = _prices(index, clean).reindex(cal.index)
+    other = _prices(_OTHER[index], clean).reindex(cal.index)
+    ds = make_dataset(index, own, other)
+    ds["gap_days"] = (pd.Series(cal.index, index=cal.index).shift(-1) - cal.index).dt.days
+    return ds

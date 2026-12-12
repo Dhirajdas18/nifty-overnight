@@ -61,4 +61,5 @@ def feature_columns(df):
         "Open", "High", "Low", "Close", "Volume",
         "target_gap", "target_direction"
     }
-    return [c for c in df.columns if c not in excluded]
+    return [c for c in df.columns
+            if c not in excluded and not c.startswith("OTHER_")]

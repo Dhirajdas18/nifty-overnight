@@ -1,0 +1,26 @@
+start,instrument,component,side,base,rate,source
+2010-01-01,fut,stt,sell,notional,0.0001,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 (0.01% sell side before 2023-04-01; earlier dates not checked)
+2023-04-01,fut,stt,sell,notional,0.000125,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023
+2024-10-01,fut,stt,sell,notional,0.0002,https://zerodha.com/z-connect/business-updates/revision-in-exchange-transaction-charges-and-securities-transaction-tax-from-october-1-2024
+2026-04-01,fut,stt,sell,notional,0.0005,https://www.angelone.in/news/market-updates/stt-hike-on-f-o-trade-effective-today-april-1-check-revised-stt-on-nifty-50-lot (Union Budget 2026-27)
+2010-01-01,opt,stt,sell,premium,0.00017,UNVERIFIED: 0.017% before 2016-04-01 from memory; see https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 for the 2023 rate only
+2016-04-01,opt,stt,sell,premium,0.0005,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 (0.05% before 2023-04-01; UNVERIFIED: 2016-04-01 start date)
+2023-04-01,opt,stt,sell,premium,0.000625,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023
+2024-10-01,opt,stt,sell,premium,0.001,https://zerodha.com/z-connect/business-updates/revision-in-exchange-transaction-charges-and-securities-transaction-tax-from-october-1-2024
+2026-04-01,opt,stt,sell,premium,0.0015,https://www.angelone.in/news/market-updates/stt-hike-on-f-o-trade-effective-today-april-1-check-revised-stt-on-nifty-50-lot (Union Budget 2026-27; premium on sold options)
+2010-01-01,fut,stamp,buy,notional,2e-05,"UNVERIFIED: state-wise duty before 2020-07-01, uniform value assumed; see https://zerodha.com/marketintel/bulletin/259741/uniform-stamp-duty-applicable-from-july-1-2020"
+2020-07-01,fut,stamp,buy,notional,2e-05,https://zerodha.com/marketintel/bulletin/259741/uniform-stamp-duty-applicable-from-july-1-2020
+2010-01-01,opt,stamp,buy,premium,3e-05,"UNVERIFIED: state-wise duty before 2020-07-01, uniform value assumed; see https://zerodha.com/marketintel/bulletin/259741/uniform-stamp-duty-applicable-from-july-1-2020"
+2020-07-01,opt,stamp,buy,premium,3e-05,https://zerodha.com/marketintel/bulletin/259741/uniform-stamp-duty-applicable-from-july-1-2020
+2010-01-01,fut,txn,both,notional,2e-05,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 (0.002% before 2023-04-01; UNVERIFIED for dates before 2021)
+2023-04-01,fut,txn,both,notional,1.9e-05,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023
+2024-04-01,fut,txn,both,notional,1.88e-05,https://zerodha.com/marketintel/bulletin/373933/revision-in-nse-transaction-charges-from-april-1-2024
+2024-10-01,fut,txn,both,notional,1.73e-05,https://zerodha.com/z-connect/business-updates/revision-in-exchange-transaction-charges-and-securities-transaction-tax-from-october-1-2024 (no later NSE revision found)
+2010-01-01,opt,txn,both,premium,0.00053,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 (0.053% before 2023-04-01; UNVERIFIED for dates before 2021)
+2023-04-01,opt,txn,both,premium,0.0005,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023
+2024-04-01,opt,txn,both,premium,0.000495,https://zerodha.com/marketintel/bulletin/373933/revision-in-nse-transaction-charges-from-april-1-2024
+2024-10-01,opt,txn,both,premium,0.0003503,https://zerodha.com/z-connect/business-updates/revision-in-exchange-transaction-charges-and-securities-transaction-tax-from-october-1-2024 (no later NSE revision found)
+2010-01-01,fut,sebi,both,notional,1e-06,UNVERIFIED: Rs 10 per crore confirmed only as current rate at https://zerodha.com/charges; earlier history not checked
+2010-01-01,opt,sebi,both,premium,1e-06,UNVERIFIED: Rs 10 per crore confirmed only as current rate at https://zerodha.com/charges; earlier history not checked
+2010-01-01,fut,gst,both,charges,0.18,UNVERIFIED before 2017-07-01 (service tax was lower); 18% on transaction and SEBI charges per https://zerodha.com/charges
+2010-01-01,opt,gst,both,charges,0.18,UNVERIFIED before 2017-07-01 (service tax was lower); 18% on transaction and SEBI charges per https://zerodha.com/charges

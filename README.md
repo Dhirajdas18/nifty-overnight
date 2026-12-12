@@ -169,3 +169,7 @@ nifty_sensex_overnight_quant/
 ├── requirements.txt
 └── README.md
 ```
+
+## Costs
+
+Statutory costs only, dated in `src/cost_schedule.csv` (STT, stamp duty, NSE transaction charges, SEBI fee, GST on charges). Brokerage is excluded. Slippage is added separately from `config.SLIPPAGE`. Rows marked `UNVERIFIED` could not be sourced and are listed in the build report.
