@@ -19,7 +19,8 @@ def safe_auc(y, p):
     except Exception:
         return np.nan
 
-def walk_forward(df: pd.DataFrame, initial_fraction=0.60, refit_every=20):
+def walk_forward(df: pd.DataFrame, initial_fraction=0.60, refit_every=20, models=None,
+                 egarch: bool = True):
     """
     Expanding-window one-step-ahead validation.
     At forecast origin t, only rows j for which target_gap[j] is known
@@ -34,7 +35,7 @@ def walk_forward(df: pd.DataFrame, initial_fraction=0.60, refit_every=20):
     if start >= n - 5:
         raise ValueError("Not enough observations for the requested walk-forward split.")
 
-    models = build_models()
+    models = build_models() if models is None else models
     fitted = {}
     rows = []
 
@@ -58,19 +59,20 @@ def walk_forward(df: pd.DataFrame, initial_fraction=0.60, refit_every=20):
 
             # EGARCH is a conditional-variance forecast, not a direction model.
             # Fit only to overnight gaps already observed by this forecast origin.
-            try:
-                from arch import arch_model
-                garch_y = train["target_gap"].dropna() * 100.0
-                if len(garch_y) >= 250:
-                    am = arch_model(
-                        garch_y, mean="Zero", vol="EGARCH",
-                        p=1, o=1, q=1, dist="t", rescale=False
-                    )
-                    garch_fit = am.fit(disp="off", show_warning=False)
-                    garch_var = float(garch_fit.forecast(horizon=1).variance.iloc[-1, 0])
-                    fitted["_egarch_var"] = max(garch_var, 0.0) / 10000.0
-            except Exception:
-                fitted["_egarch_var"] = np.nan
+            if egarch:
+                try:
+                    from arch import arch_model
+                    garch_y = train["target_gap"].dropna() * 100.0
+                    if len(garch_y) >= 250:
+                        am = arch_model(
+                            garch_y, mean="Zero", vol="EGARCH",
+                            p=1, o=1, q=1, dist="t", rescale=False
+                        )
+                        garch_fit = am.fit(disp="off", show_warning=False)
+                        garch_var = float(garch_fit.forecast(horizon=1).variance.iloc[-1, 0])
+                        fitted["_egarch_var"] = max(garch_var, 0.0) / 10000.0
+                except Exception:
+                    fitted["_egarch_var"] = np.nan
 
         actual = float(test_row["target_gap"].iloc[0])
         direction = int(test_row["target_direction"].iloc[0])

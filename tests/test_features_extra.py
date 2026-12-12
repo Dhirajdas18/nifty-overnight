@@ -89,3 +89,14 @@ def test_study_features_smoke(tmp_path):
     assert (tmp_path / "res" / "features.md").exists()
     assert "## SENSEX" in base_run(tmp_path, tmp_path / "res")
     assert add_features(pd.DataFrame(index=DAYS), ["asia"], tmp_path).shape[1] == 3
+
+
+def test_walk_forward_models_and_egarch_off(tmp_path):
+    from src.features import build_dataset
+    from src.study_features import _ridge_logistic
+    from src.validation import walk_forward
+
+    _write(tmp_path)
+    p = walk_forward(build_dataset("NIFTY", tmp_path), models=_ridge_logistic(), egarch=False)
+    assert {"pred_ridge", "prob_logistic"} <= set(p.columns)
+    assert not any(c.startswith("egarch") or c.startswith("pred_hist_gbr") for c in p.columns)

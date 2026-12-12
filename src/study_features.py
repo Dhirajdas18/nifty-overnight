@@ -1,6 +1,5 @@
 """Feature-set experiments on NIFTY: each set vs base with ridge and logistic."""
 from pathlib import Path
-from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -20,8 +19,7 @@ def _ridge_logistic():
 
 
 def daily_losses(ds: pd.DataFrame) -> pd.DataFrame:
-    with mock.patch("src.validation.build_models", _ridge_logistic):
-        p = walk_forward(ds)
+    p = walk_forward(ds, models=_ridge_logistic(), egarch=False)
     pr = p["prob_logistic"].clip(1e-6, 1 - 1e-6)
     y = p["actual_direction"]
     return pd.DataFrame({
@@ -32,12 +30,20 @@ def daily_losses(ds: pd.DataFrame) -> pd.DataFrame:
 
 def run(clean=CLEAN, out=Path("results")) -> str:
     base_ds = build_dataset("NIFTY", clean)
-    losses = {n: daily_losses(add_features(base_ds, c, clean)) for n, c in FEATURE_SETS.items()}
+    losses, real = {}, {}
+    for n, c in FEATURE_SETS.items():
+        ds = add_features(base_ds, c, clean)
+        losses[n] = daily_losses(ds)
+        extra = [x for x in ds.columns if x not in base_ds.columns]
+        real[n] = ds[extra].notna().all(axis=1).reindex(losses[n].index) if extra else None
     lines = ["# Feature-set experiments (NIFTY)", "",
              "Each set adds columns to the base features. Loss = per-day squared error (ridge) or "
              "log loss (logistic), same walk-forward days. Diff = base minus set, so positive "
              "means the set helps; t = Newey-West on the per-day difference. "
-             "Dev = before 2025-01-01, holdout from 2025-01-01.", ""]
+             "Dev = before 2025-01-01, holdout from 2025-01-01. coverage = share of scored rows "
+             "where the set's extra features are real values (not median-imputed). "
+             f"{len(FEATURE_SETS) - 1} sets are compared on two losses, so a single positive t "
+             "is not evidence on its own (multiple testing).", ""]
     for part in ("dev", "holdout"):
         rows = []
         for name, cols in FEATURE_SETS.items():
@@ -46,6 +52,7 @@ def run(clean=CLEAN, out=Path("results")) -> str:
             row = {"set": name, "known": "at_close"}
             if any(FEATURES[c][1] == "pre_open" for c in cols):
                 row["known"] = "pre_open (forecasts the open; not tradable at the close)"
+            row["coverage"] = float(split(real[name].to_frame("r"))[part]["r"].mean())
             for k in ("sq_ridge", "ll_logistic"):
                 s = split(losses[name][[k]])[part][k]
                 b = split(losses["base"][[k]])[part][k]
