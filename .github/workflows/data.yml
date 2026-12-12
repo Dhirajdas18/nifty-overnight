@@ -1,0 +1,103 @@
+name: data
+# Resumable: each run continues from the status files. Dispatch repeatedly until
+# 2010 -> today is covered (status files in data/clean/_status list every day as ok|missing).
+on:
+  schedule:
+    - cron: "0 2 * * 6"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: data-run
+  cancel-in-progress: false
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --no-dev
+      - run: uv run python -m src.cli fetch index --max-minutes 300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: data-index
+          path: |
+            data/clean/index_daily.parquet
+            data/clean/_status/index_daily.txt
+          if-no-files-found: ignore
+  fetch:
+    needs: index
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ds: participant
+            paths: |
+              data/clean/participant.parquet
+              data/clean/_status/participant.txt
+          - ds: fo
+            paths: |
+              data/clean/fut_daily.parquet
+              data/clean/opt_daily.parquet
+              data/clean/_status/fut_daily.txt
+          - ds: cm
+            paths: |
+              data/clean/cm_daily.parquet
+              data/clean/_status/cm_daily.txt
+          - ds: gift
+            paths: |
+              data/clean/gift_s1.parquet
+              data/clean/gift_s2.parquet
+              data/clean/gift_daily.parquet
+              data/clean/_status/gift_s1.txt
+              data/clean/_status/gift_s2.txt
+          - ds: yahoo
+            paths: |
+              data/clean/yahoo_daily.parquet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --no-dev
+      - uses: actions/download-artifact@v4
+        with:
+          name: data-index
+          path: data/clean
+        continue-on-error: true
+      - run: uv run python -m src.cli fetch ${{ matrix.ds }} --max-minutes 300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: data-${{ matrix.ds }}
+          path: ${{ matrix.paths }}
+          if-no-files-found: ignore
+  commit:
+    needs: [index, fetch]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: commit
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: data-*
+          path: data/clean
+          merge-multiple: true
+      - name: Commit clean tables
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/clean
+          git diff --cached --quiet && exit 0
+          git commit -m "data: update clean tables and status files"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

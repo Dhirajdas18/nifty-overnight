@@ -173,3 +173,34 @@ nifty_sensex_overnight_quant/
 ## Costs
 
 Statutory costs only, dated in `src/cost_schedule.csv` (STT, stamp duty, NSE transaction charges, SEBI fee, GST on charges). Brokerage is excluded. Slippage is added separately from `config.SLIPPAGE`. Rows marked `UNVERIFIED` could not be sourced and are listed in the build report.
+
+## Cloud pipeline (official data)
+
+Nothing runs on a local schedule. GitHub Actions fetches public daily files into `data/clean/*.parquet` (status per day in `data/clean/_status/`), runs the studies and commits the results.
+
+| Workflow | When | Does |
+|---|---|---|
+| `ci.yml` | push, PR | ruff and pytest |
+| `data.yml` | Saturday 02:00 UTC, manual | `fetch index`, then `participant fo cm gift yahoo` in parallel; resumable, so dispatch it again until the status files reach 2010 |
+| `bars.yml` | weekdays 11:30 UTC | `fetch bars`: last 60 days of Nifty 5-minute bars |
+| `study.yml` | after `data.yml` succeeds, manual | `report all`, commits `results/` |
+
+Local commands (same code the workflows run; fetching needs network):
+
+```bash
+uv sync
+uv run python -m src.cli fetch index --start 2024-01-01 --max-minutes 10
+uv run python -m src.cli report all   # base gapsize features futures options stocks close
+```
+
+## Results
+
+Every number below is printed by the report code into `results/<name>.md` (plus CSV). Headline numbers are filled in after the first full cloud run.
+
+- `results/base.md`: base models on official data, NIFTY, BANKNIFTY, SENSEX, dev vs holdout
+- `results/gapsize.md`: gap-size quantile forecasts (HAR, EGARCH, historical)
+- `results/features.md`: feature-set experiments
+- `results/futures.md`: overnight drift via index futures, after dated costs
+- `results/options.md`: overnight short straddle
+- `results/stocks.md`: night vs day returns across the top-50 stocks
+- `results/close.md`: official close vs last 5-minute bar

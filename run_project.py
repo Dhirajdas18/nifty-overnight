@@ -4,6 +4,8 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
+from src import report_base
+from src.config import CLEAN
 from src.data import download_all
 from src.diagnostics import run_diagnostics
 from src.features import make_dataset
@@ -55,6 +57,9 @@ def main():
         print(metrics.to_string(index=False))
         print("\nLatest forecast:")
         print(latest.to_string(index=False))
+    if (CLEAN / "index_daily.parquet").exists():  # official-data report
+        report_base.run(CLEAN, Path("results"))
+
 
 if __name__ == "__main__":
     main()
