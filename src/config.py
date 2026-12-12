@@ -1,0 +1,11 @@
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+CLEAN = Path("data/clean")
+RESULTS = Path("results")
+HOLDOUT_START = pd.Timestamp("2025-01-01")
+NSE_START = date(2010, 1, 1)
+UA = "quant-research/0.1 (personal research)"
+PAUSE = 0.5

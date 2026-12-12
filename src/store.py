@@ -1,0 +1,68 @@
+import os
+import time
+from datetime import date, timedelta
+
+import pandas as pd
+import requests
+
+from . import http
+from .config import CLEAN, PAUSE
+
+
+def _atomic(path, write):
+    tmp = path.with_name(path.name + ".tmp")
+    write(tmp)
+    os.replace(tmp, path)
+
+
+def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: float,
+               clean=CLEAN, pause: float = PAUSE) -> dict:
+    """Fetch weekdays in [start, end] not yet in the status file; append parsed rows to parquet.
+
+    Only HTTP 404 (and an unparseable file) is logged `missing`; other failures raise with the URL.
+    Status and parquet are saved every 25 days and on exit, so a stop loses nothing.
+    """
+    clean = type(clean)(clean)
+    (clean / "_status").mkdir(parents=True, exist_ok=True)
+    spath, ppath = clean / "_status" / f"{dataset}.txt", clean / f"{dataset}.parquet"
+    lines = spath.read_text().splitlines() if spath.exists() else []
+    done = {ln.split()[0] for ln in lines}
+    frames, new_lines, counts = [], [], {"ok": 0, "missing": 0}
+    deadline = time.monotonic() + max_minutes * 60
+    session = requests.Session()
+
+    def save():
+        if frames:
+            old = pd.read_parquet(ppath) if ppath.exists() else None
+            df = pd.concat(([old] if old is not None else []) + frames, ignore_index=True)
+            df = df.drop_duplicates()
+            _atomic(ppath, lambda p: df.to_parquet(p, index=False))
+            frames.clear()
+        if new_lines:
+            text = "\n".join(lines + new_lines) + "\n"
+            _atomic(spath, lambda p: p.write_text(text))
+            lines.extend(new_lines)
+            new_lines.clear()
+
+    d = start
+    try:
+        while d <= end and time.monotonic() < deadline:
+            if d.weekday() < 5 and d.isoformat() not in done:
+                raw = http.get(url_fn(d), session)
+                out = parse_fn(d, raw) if raw is not None else None
+                if out is None or len(out) == 0:
+                    new_lines.append(f"{d.isoformat()} missing")
+                    counts["missing"] += 1
+                else:
+                    out = out.copy()
+                    out.insert(0, "date", pd.Timestamp(d))
+                    frames.append(out)
+                    new_lines.append(f"{d.isoformat()} ok")
+                    counts["ok"] += 1
+                if len(new_lines) >= 25:
+                    save()
+                time.sleep(pause)
+            d += timedelta(days=1)
+    finally:
+        save()
+    return counts
