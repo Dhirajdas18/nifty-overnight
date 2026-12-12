@@ -8,17 +8,19 @@ def _ds(g):
     return pd.DataFrame({"overnight_gap": g}, index=pd.bdate_range("2012-01-02", periods=len(g)))
 
 
-def test_har_quantiles_only_use_past():
+def test_quantiles_only_use_past():
     rng = np.random.default_rng(1)
     g = rng.normal(0, 0.005, 700)
     a = walk_forward_quantiles(_ds(g), refit_every=20)
     k = 500
     g2 = g.copy()
-    g2[k:] += rng.normal(0, 0.05, len(g) - k)
+    g2[k:] += rng.normal(0, 0.05, len(g) - k)  # gaps observed from index k onward
     b = walk_forward_quantiles(_ds(g2), refit_every=20)
-    cols = [c for c in a.columns if c.startswith(("har", "hist"))]
-    early = a.index[a.index < _ds(g).index[k - 1]]
-    assert len(early) > 10
+    # the forecast made at origin k-1 targets the gap at k: it may use nothing from k on
+    early = a.index[a.index <= _ds(g).index[k - 1]]
+    assert early[-1] == _ds(g).index[k - 1] and len(early) > 10
+    cols = [c for c in a.columns if c.startswith(("har", "egarch", "hist"))]
+    assert a.loc[early, cols].notna().all().all()
     pd.testing.assert_frame_equal(a.loc[early, cols], b.loc[early, cols])
 
 

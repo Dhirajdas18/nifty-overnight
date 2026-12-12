@@ -16,3 +16,6 @@ SLIPPAGE = {"fut": 0.0001, "opt": 0.005}
 # feature-set experiments (keys of src.features_extra.FEATURES); fixed before any holdout number
 FEATURE_SETS = {"base": [], "asia": ["asia"], "calendar": ["calendar"], "fii": ["fii"],
                 "us": ["us"], "adr": ["adr"], "gift": ["gift"]}
+
+# futures overnight signal thresholds on P(gap up); fixed before any holdout number
+LONG_P, SHORT_P = 0.55, 0.45

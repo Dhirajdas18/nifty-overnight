@@ -5,16 +5,15 @@ import numpy as np
 import pandas as pd
 
 from .calendar import trading_days
-from .config import CLEAN, RESULTS, SLIPPAGE
+from .config import CLEAN, LONG_P, RESULTS, SHORT_P, SLIPPAGE
 from .costs import round_trip, schedule
 from .evaluation import annual_stats, deflated_sharpe, nw_mean_t, paired, sharpe_diff, split
 from .features import build_dataset
-from .gapsize import _md
+from .gapsize import md_table as _md
 from .regimes import UDIFF_START, regime_label
 from .validation import walk_forward
 
 SYMBOLS = ("NIFTY", "BANKNIFTY")
-LONG_P, SHORT_P = 0.55, 0.45  # fixed before any holdout number is printed
 
 
 def night_returns(fut: pd.DataFrame, calendar: pd.DataFrame, symbol: str) -> pd.DataFrame:
@@ -84,6 +83,10 @@ def _symbol(sym, fut, cal, clean, md, csvs):
     cost_s = trade_cost(nr, -1)
     nr = nr.drop(columns=["date"])
     nr.index.name = "date"
+    tn = nr["next_date"]
+
+    def by_target(s):  # dev/holdout split must use the date the return happens
+        return s.set_axis(pd.DatetimeIndex(tn.reindex(s.index)))
     long_c, long_l = nr.r_close, nr.r_last
     v = {"long gross (entry close)": long_c, "long net (entry close)": long_c - cost,
          "long gross (entry last, >=UDIFF)": long_l[long_l.index >= UDIFF_START],
@@ -101,12 +104,13 @@ def _symbol(sym, fut, cal, clean, md, csvs):
         v["signal-timed net (P>=0.55 long / <=0.45 short)"] = sig_net
     except ValueError as e:
         s, sig_net, sig_note = None, None, f"Signal variant skipped: {e}"
+    tbl = _table({k: by_target(x) for k, x in v.items()})
     md += [f"## {sym}", "", f"Nights: {len(nr)}, {nr.index[0].date()} to {nr.index[-1].date()}. "
            f"Costs: dated statutory + {SLIPPAGE['fut']*1e4:.0f} bp slippage per side.", "",
-           _md(_table(v)), ""]
-    csvs.append(_table(v).reset_index().assign(symbol=sym))
+           _md(tbl), ""]
+    csvs.append(tbl.reset_index().assign(symbol=sym))
     # index gap vs futures night, same days, gross
-    both = pd.concat([gap.rename("gap"), long_c.rename("fut")], axis=1).dropna()
+    both = by_target(pd.concat([gap.rename("gap"), long_c.rename("fut")], axis=1).dropna())
     pr = {p: paired(d["fut"], d["gap"]) for p, d in split(both).items() if len(d)}
     md += ["Futures night return minus index gap, same days, gross (bp/night, paired NW t):", "",
            _md(pd.DataFrame({p: {"mean_diff_bp": x["mean_diff"] * 1e4, "NW_t": x["t"], "n": x["n"]}
@@ -114,7 +118,8 @@ def _symbol(sym, fut, cal, clean, md, csvs):
     # signal vs always long
     n_trials = len(v)
     if sig_net is not None:
-        pair = pd.concat([sig_net.rename("sig"), (long_c - cost).rename("long")], axis=1).dropna()
+        pair = by_target(
+            pd.concat([sig_net.rename("sig"), (long_c - cost).rename("long")], axis=1).dropna())
         sv = {p: {**{k: x for k, x in paired(d.sig, d.long).items()},
                   "JKM_z": sharpe_diff(d.sig, d.long)["z"]} for p, d in split(pair).items()
               if len(d) > 30}

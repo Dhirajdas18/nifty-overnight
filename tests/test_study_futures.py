@@ -52,6 +52,18 @@ def test_costs_applied_by_date():
     assert trade_cost(nr, -1).iloc[1] == c.iloc[1]  # same legs, same rates, reversed order
 
 
+def test_reversed_cost_straddles_stt_change():
+    # fut STT is sell-side only: 0.0125% to 2024-09-30, 0.02% from 2024-10-01.
+    # Long (buy 09-30, sell 10-01) pays the new STT; short (sell 09-30, buy 10-01) the old.
+    nr = pd.DataFrame({"date": pd.to_datetime(["2024-09-30"]),
+                       "next_date": pd.to_datetime(["2024-10-01"])})
+    # hand-typed: stamp 2e-5, txn 1.88e-5 -> 2.3364e-5 with sebi+gst (old), 2.1594e-5 (new),
+    # slippage 2e-4 both sides. long = buy old + sell new incl. STT 2e-4; short = sell old
+    # incl. STT 1.25e-4 + buy new.
+    assert abs(trade_cost(nr, 1).iloc[0] - 4.64958e-4) < 1e-10
+    assert abs(trade_cost(nr, -1).iloc[0] - 3.89958e-4) < 1e-10
+
+
 def write_clean(tmp_path):
     rng = np.random.default_rng(0)
     dates = pd.bdate_range("2014-01-01", periods=900)
