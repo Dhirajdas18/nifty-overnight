@@ -29,3 +29,9 @@ def test_trading_days_flags_saturday(tmp_path):
     t = trading_days(tmp_path)
     assert t.special.tolist() == [False, False, True, False]
     assert t.loc["2026-12-11", "gap_days"] == 1 and t.loc["2026-12-12", "gap_days"] == 2
+
+
+def test_parse_index_2012_name_s_and_p_cnx_nifty():
+    # before 2013-02 NSE called the Nifty 50 "S&P CNX Nifty"; it was silently dropped
+    df = parse_index(pd.Timestamp("2012-06-12").date(), (FIX / "index_20120612.csv").read_bytes())
+    assert sorted(df["index"]) == ["Nifty 50", "Nifty Bank"]

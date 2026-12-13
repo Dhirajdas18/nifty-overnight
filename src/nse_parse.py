@@ -6,7 +6,8 @@ import pandas as pd
 from src.regimes import UDIFF_START
 
 KEEP_INDICES = {"Nifty 50", "Nifty Bank", "India VIX"}
-RENAMED = {"cnx nifty": "Nifty 50", "cnx bank": "Nifty Bank"}
+# names NSE used before 2015-11 (S&P CNX Nifty until 2013-02)
+RENAMED = {"s&p cnx nifty": "Nifty 50", "cnx nifty": "Nifty 50", "cnx bank": "Nifty Bank"}
 PART_COLS = ["fut_idx_long", "fut_idx_short", "fut_stk_long", "fut_stk_short",
              "opt_idx_call_long", "opt_idx_put_long", "opt_idx_call_short", "opt_idx_put_short"]
 
