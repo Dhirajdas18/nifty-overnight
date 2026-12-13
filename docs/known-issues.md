@@ -1,0 +1,24 @@
+# Known minor issues
+
+Small issues reviewers found during the build and left for later. None changes a reported number as far as the reviews could tell; they were not re-checked after the final fix wave.
+
+## Code
+- `src/store.py`: `type(clean)(clean)` coerces a path oddly; use `Path(clean)`.
+- `src/calendar.py` shadows the standard-library `calendar` module if `src/` is ever put on `sys.path` (fine under `python -m` and package imports).
+- `requests` is imported directly in `src/http.py` and `src/store.py` but is not declared in `pyproject.toml` (it arrives through yfinance).
+- `src/http.py` and the Yahoo fetcher sleep after the final failed attempt before raising (about 6 s wasted per failure).
+- `src/nse_parse.py`: columns are assigned on a filtered slice; add `.copy()` to avoid `SettingWithCopyWarning` on older pandas.
+- `annual_stats` CAGR compounds n returns over (n−1)-interval years (a test locks this behaviour).
+- `deflated_sharpe` returns NaN/inf when `n_trials <= 1`; its trial count treats gross and net as separate trials.
+- `gap_days` ends up in `feature_columns` (known in advance, but not planned as a feature).
+- `schedule()` caches a mutable DataFrame.
+- A NaN Nifty close gives an empty options table silently.
+- Study constants live in the study modules, not `config.py`; the stocks study uses Newey-West with 3 lags; duplicate 15:25 bars are not guarded.
+- The `commit` concurrency group in `data.yml` can cancel a pending commit job.
+
+## Tests
+- No test that a `FetchError` mid-run keeps the progress already saved, or that a retry recovers.
+- No test for `regime_label`, special-session exclusion in the options study, a dated cost-rate change, or zero-night edge cases.
+- Several tests assert row counts rather than values (option values, cash `prev_close`, top-200 truncation, the stocks night-minus-day test).
+- No positive control that `egarch=True` yields EGARCH columns; no assert that compared loss frames share an index.
+- No tests for the GIFT and participant wiring in the workflows.
