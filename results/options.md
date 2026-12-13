@@ -1,32 +1,33 @@
 # Overnight short ATM straddle, NIFTY
 
 Unhedged, before brokerage. Sell at close (t), buy back at next session open. Return = P&L / Nifty close. Net = gross minus per-leg costs: sell leg (entry date statutory rate + 0.5% slippage) x entry premium, buy leg (exit date statutory rate + 0.5% slippage) x exit premium. Dev < 2025-01-01, holdout >= 2025-01-01 by exit date.
-Dropped: 22 nights next to a special session (weekend or Muhurat), 778 into a session with no index row, 1 because the ATM strike was outside the strikes stored on the exit day (+-10% band), 3 by the stale-exit filter (no ATM strike with both legs contracts>0 and open>0 next session).
+Dropped: 22 nights next to a special session (weekend or Muhurat), 539 into a session with no index row, 1 because the ATM strike was outside the strikes stored on the exit day (+-10% band), 3 by the stale-exit filter (no ATM strike with both legs contracts>0 and open>0 next session).
 
 ## All nights (gross)
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| all | 3366 | 0.46 | 1.30 | 58.0% |
+| all | 3605 | 0.62 | 1.82 | 58.1% |
 
 ## All nights (net)
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| all | 3366 | -1.56 | -4.34 | 48.9% |
+| all | 3605 | -1.48 | -4.24 | 48.8% |
 
 ## Net, dev vs holdout
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| dev | 2888 | -1.71 | -4.44 | 48.3% |
+| dev | 3127 | -1.60 | -4.31 | 48.2% |
 | holdout | 478 | -0.69 | -0.69 | 52.7% |
 
 ## Net, by year
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| 2013 | 217 | -1.90 | -2.05 | 48.4% |
+| 2012 | 210 | -0.01 | -0.01 | 48.6% |
+| 2013 | 246 | -1.91 | -2.31 | 47.2% |
 | 2014 | 237 | 0.29 | 0.38 | 55.3% |
 | 2015 | 230 | -0.84 | -0.85 | 47.8% |
 | 2016 | 244 | -1.33 | -1.47 | 45.1% |
@@ -47,13 +48,13 @@ Dropped: 22 nights next to a special session (weekend or Muhurat), 778 into a se
 |---|---|---|---|---|
 | cas_10min | 5 | 4.47 | 3.03 | 80.0% |
 | cas_20min | 85 | 1.72 | 2.09 | 57.6% |
-| pre_cas | 3276 | -1.66 | -4.50 | 48.6% |
+| pre_cas | 3515 | -1.56 | -4.39 | 48.5% |
 
 ## Net slippage sensitivity (x0, x1, x2)
 
-- x0: mean 0.17 bp, NW t 0.47
-- x1: mean -1.56 bp, NW t -4.34
-- x2: mean -3.29 bp, NW t -8.85
+- x0: mean 0.32 bp, NW t 0.94
+- x1: mean -1.48 bp, NW t -4.24
+- x2: mean -3.27 bp, NW t -9.08
 
 ## 5 worst nights (net)
 

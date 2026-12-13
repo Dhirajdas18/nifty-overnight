@@ -6,20 +6,20 @@ Each set adds columns to the base features. Loss = per-day squared error (ridge)
 
 | set | known | coverage | sq_ridge diff | sq_ridge t | n | ll_logistic diff | ll_logistic t |
 |---|---|---|---|---|---|---|---|
-| asia | close_print (not tradable at the close before 2026-12-07) | 0.8634 | 2.64e-08 | 0.2036 | 871 | -0.000499 | -0.5663 |
-| calendar | close_print (not tradable at the close before 2026-12-07) | 1 | -3.641e-08 | -0.4154 | 871 | 0.001552 | 0.8571 |
-| fii | close_print (not tradable at the close before 2026-12-07) | 1 | -1.179e-07 | -1.215 | 871 | -0.0003508 | -0.5088 |
-| us | pre_open (forecasts the open; not tradable at the close) | 0.9679 | 1.035e-05 | 6.641 | 871 | 0.1301 | 9.651 |
-| adr | pre_open (forecasts the open; not tradable at the close) | 0.9679 | 9.457e-06 | 6.358 | 871 | 0.09585 | 8.044 |
-| gift | pre_open (forecasts the open; not tradable at the close) | 0.4191 | 3.262e-06 | 4.126 | 871 | 0.06528 | 4.635 |
+| asia | close_print (not tradable at the close before 2026-12-07) | 0.8644 | 6.808e-08 | 0.5748 | 966 | -0.0003475 | -0.3933 |
+| calendar | close_print (not tradable at the close before 2026-12-07) | 1 | 1.719e-08 | 0.2034 | 966 | 0.001254 | 0.66 |
+| fii | close_print (not tradable at the close before 2026-12-07) | 1 | -1.103e-07 | -1.169 | 966 | -0.0003666 | -0.4965 |
+| us | pre_open (forecasts the open; not tradable at the close) | 0.9689 | 9.973e-06 | 6.788 | 966 | 0.128 | 9.82 |
+| adr | pre_open (forecasts the open; not tradable at the close) | 0.9689 | 8.793e-06 | 6.466 | 966 | 0.0894 | 7.95 |
+| gift | pre_open (forecasts the open; not tradable at the close) | 0.3778 | 2.851e-06 | 4.122 | 966 | 0.05709 | 4.485 |
 
 ## holdout
 
 | set | known | coverage | sq_ridge diff | sq_ridge t | n | ll_logistic diff | ll_logistic t |
 |---|---|---|---|---|---|---|---|
-| asia | close_print (not tradable at the close before 2026-12-07) | 0.8431 | 4.069e-08 | 0.06061 | 478 | 0.002806 | 0.3837 |
-| calendar | close_print (not tradable at the close before 2026-12-07) | 1 | 6.252e-07 | 2.166 | 478 | 0.004161 | 1.071 |
-| fii | close_print (not tradable at the close before 2026-12-07) | 1 | 1.227e-07 | 1.401 | 478 | 0.01263 | 4.131 |
-| us | pre_open (forecasts the open; not tradable at the close) | 0.9644 | 5.965e-06 | 1.786 | 478 | 0.04441 | 1.829 |
-| adr | pre_open (forecasts the open; not tradable at the close) | 0.9644 | 9.524e-06 | 3.083 | 478 | 0.1003 | 5.683 |
-| gift | pre_open (forecasts the open; not tradable at the close) | 0.9958 | 1.427e-05 | 2.619 | 478 | 0.1978 | 8.89 |
+| asia | close_print (not tradable at the close before 2026-12-07) | 0.8431 | 6.194e-08 | 0.0938 | 478 | 0.002065 | 0.2803 |
+| calendar | close_print (not tradable at the close before 2026-12-07) | 1 | 6.304e-07 | 2.146 | 478 | 0.004726 | 1.196 |
+| fii | close_print (not tradable at the close before 2026-12-07) | 1 | 1.387e-07 | 1.562 | 478 | 0.009105 | 3.716 |
+| us | pre_open (forecasts the open; not tradable at the close) | 0.9644 | 5.889e-06 | 1.745 | 478 | 0.04251 | 1.701 |
+| adr | pre_open (forecasts the open; not tradable at the close) | 0.9644 | 9.56e-06 | 3.14 | 478 | 0.09944 | 5.743 |
+| gift | pre_open (forecasts the open; not tradable at the close) | 0.9958 | 1.437e-05 | 2.63 | 478 | 0.1973 | 8.866 |
