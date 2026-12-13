@@ -15,7 +15,7 @@ Indian index returns split into two very different pieces: the night (yesterday'
 - [x] Feature-set experiments: Asian markets, calendar effects, lagged FII positioning, US/ADR/GIFT pre-open data, each compared against the base model on the same nights
 - [x] Stocks study: night vs day returns across the 50 most traded stocks, with a paired test
 - [x] Closing-print check: official close vs the last 5-minute bar, before and after the December 2026 closing-auction change
-- [ ] Results from the first full cloud run
+- [x] Results from the full study run (data to 2026-12-11)
 
 ## Findings
 
