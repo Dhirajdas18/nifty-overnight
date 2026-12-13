@@ -127,7 +127,7 @@ def parse_fo(d, raw: bytes):
     exp = pd.to_datetime(out["expiry"], format=fmt, errors="coerce")
     if fmt == "%d-%b-%Y":  # files before ~2013 write two-digit years: 31-May-12
         exp = exp.fillna(pd.to_datetime(out["expiry"], format="%d-%b-%y", errors="coerce"))
-    if exp.isna().any():
+    if (exp.isna() & keep).any():  # other symbols and blank trailing rows are dropped anyway
         raise ValueError(f"unparsed expiry: {out.loc[exp.isna(), 'expiry'].iloc[0]}")
     out["expiry"] = exp
     for c in [*_NUM, "strike", "underlying"]:
