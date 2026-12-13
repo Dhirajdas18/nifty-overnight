@@ -22,7 +22,9 @@ NIFTY and SENSEX are modelled independently. Their lagged returns and contempora
 
 At the close of session \(t\), the forecast is made for the next available trading session. Features use data through session \(t\), and the target is shifted from the next observed session. The model does **not** use next-session OHLC values as predictors.
 
-The base project deliberately uses daily Indian index OHLCV data only. It does not silently merge US closing prices or macro releases with ambiguous timestamps. Global features can be added later only after timestamp alignment is verified.
+The official-data studies (`python -m src.cli report ...`) use NSE index, F&O, cash and participant files plus Yahoo for SENSEX and global features. Every extra feature is tagged by when it is known: `close_print` (known once the 15:30 IST close is printed; not tradable at that close before 2026-12-07, because index futures stopped trading at 15:30 until then) or `pre_open` (known only between the close and the next open).
+
+Calendar rule, the same in every study (`src/calendar.py`): sessions are the union of dates in `index_daily`, `fut_daily` and `cm_daily`. A night t -> next session is dropped (and counted) when either end is a special session (weekend session or a Muhurat session from `src/special_sessions.csv`, each date with its source) or when the next session has no index row. Sessions that have F&O or cash data but no index row are listed under "Data gaps" in `results/base.md`. Dev/holdout splits use the date the return happens (the target date).
 
 ## Quick start
 
@@ -37,7 +39,7 @@ pip install -r requirements.txt
 python run_project.py --start 2010-01-01
 ```
 
-Data are downloaded using Yahoo Finance symbols `^NSEI` and `^BSESN`. Yahoo Finance is a convenient research source, not an exchange-certified data vendor. Verify corporate/index history, holidays, missing sessions, and opening-price conventions before using results for trading.
+This quick start is the legacy Yahoo-only path (`run_project.py`), kept for comparison; the official-data pipeline is described under "Cloud pipeline". Its data are downloaded using Yahoo Finance symbols `^NSEI` and `^BSESN`. Yahoo Finance is a convenient research source, not an exchange-certified data vendor. Verify corporate/index history, holidays, missing sessions, and opening-price conventions before using results for trading.
 
 Outputs are written to `outputs/`:
 - `diagnostics_<index>.csv`
@@ -81,9 +83,7 @@ Classification:
 - AUC/log loss can be undefined in a small window containing one class; the script handles this.
 
 Trading diagnostics:
-- Long-gap signal when predicted probability and expected return exceed configurable thresholds.
-- A simple close-to-open underlying proxy, before costs.
-- The script includes an illustrative underlying close-to-open signal proxy: long when logistic P(up) >= 55%, short when <= 45%, otherwise flat, with a configurable-style 2 bp round-trip assumption in the scoring code. This is not an options backtest. Option P&L requires option-chain data, bid/ask, implied volatility, Greeks, expiry, fills, and realistic costs.
+- The legacy `run_project.py` output still includes an illustrative close-to-open signal row (flat 2 bp cost, 252-day annualisation). `results/base.md` omits it: the trading question is answered in `results/futures.md` with dated costs, calendar-time annualisation and the thresholds in `src/config.py`.
 
 ## Statistical diagnostics
 
@@ -155,19 +155,20 @@ Gradient-boosted trees fit nonlinear interactions between lagged returns, ranges
 ## Project structure
 
 ```text
-nifty_sensex_overnight_quant/
-├── data/
-├── outputs/
-├── src/
-│   ├── data.py
-│   ├── features.py
-│   ├── diagnostics.py
-│   ├── models.py
-│   ├── validation.py
-│   └── reporting.py
-├── run_project.py
-├── requirements.txt
-└── README.md
+.github/workflows/   ci, data (fetch), bars, study
+data/clean/          parquet tables + _status/ (written by the data workflow)
+results/             study reports (written by the study workflow)
+src/
+  cli.py             fetch <dataset> | report <name>
+  http.py store.py   download with retries; resumable per-day fetch
+  nse_parse.py nseix_parse.py yahoo.py   file parsers / Yahoo download
+  calendar.py special_sessions.csv       sessions and the night rule
+  regimes.py config.py costs.py cost_schedule.csv
+  features.py features_extra.py models.py validation.py evaluation.py diagnostics.py
+  report_base.py gapsize.py study_features.py study_futures.py study_options.py
+  study_stocks.py closecheck.py           one module per results/<name>.md
+  data.py reporting.py                    legacy Yahoo-only path (run_project.py)
+tests/               unit tests on fixtures (tests/fixtures/)
 ```
 
 ## Costs
@@ -176,12 +177,12 @@ Statutory costs only, dated in `src/cost_schedule.csv` (STT, stamp duty, NSE tra
 
 | Component | Instrument | Date range | What is unverified |
 |---|---|---|---|
-| STT (sell) | options | 2010-01-01 to 2016-04-01 | 0.017% rate, from memory; 2016-04-01 start date also unverified |
 | Stamp duty (buy) | futures, options | 2010-01-01 to 2020-07-01 | state-wise duty replaced by one assumed uniform rate |
 | NSE transaction charge | futures, options | 2010-01-01 to 2021-01-01 | rate before 2021 |
 | SEBI fee | futures, options | 2010-01-01 onward | confirmed only as the current rate, earlier history not checked |
 | GST on charges | futures, options | 2010-01-01 to 2017-07-01 | service tax was lower than the 18% used |
-| STT (sell) | futures | 2010-01-01 to 2023-04-01 | earlier dates not checked (the csv does not mark this UNVERIFIED) |
+
+STT is sourced for the whole span: futures 0.017% until 2013-05-31 and 0.01% from 2013-06-01 (NSE circular 1/2013); options 0.017% until 2016-05-31 and 0.05% from 2016-06-01 (Finance Act 2016).
 
 ## Cloud pipeline (official data)
 
@@ -190,9 +191,13 @@ Nothing runs on a local schedule. GitHub Actions fetches public daily files into
 | Workflow | When | Does |
 |---|---|---|
 | `ci.yml` | push, PR | ruff and pytest |
-| `data.yml` | Saturday 02:00 UTC, manual | `fetch index`, then `participant fo cm gift yahoo` in parallel; resumable, so dispatch it again until the status files reach 2010 |
+| `data.yml` | Saturday 02:00 UTC, manual | `fetch index`, then `participant fo cm gift yahoo` in parallel; resumable, so dispatch it again until the status files reach 2010. Manual input `fo_reset` runs `fetch fo --reset` |
 | `bars.yml` | weekdays 11:30 UTC | `fetch bars`: last 60 days of Nifty 5-minute bars |
-| `study.yml` | after `data.yml` succeeds, manual | `report all`, commits `results/` |
+| `study.yml` | after every `data.yml` run (any outcome), manual | `report all`, commits `results/`; a study that errors gets `error: <msg>` in its .md, the others still run, and the job then fails |
+
+Fetches stop at yesterday (IST), never today. A 404 is logged `missing` only when the date is more than 7 days old; a younger 404 may be an unpublished file and is retried on the next run. Each workflow has its own concurrency group (`data-run`, `data-commit`, `bars`, `study`); pushes retry with `git pull --rebase`, and the workflows write disjoint paths.
+
+`fetch fo --reset` deletes `fut_daily`, `opt_daily` and `_status/fut_daily.txt` (a marker file makes an interrupted reset finish on the next fo fetch), then re-fetches from 2010. Run it once after a change to the F&O parser: futures close = settlement price (`SttlmPric` / `SETTLE_PR`, falling back to the close only where it is blank, with the count printed), option strikes kept within +-10% of the file's own underlying.
 
 Local commands (same code the workflows run; fetching needs network):
 
