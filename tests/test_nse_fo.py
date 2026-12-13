@@ -128,3 +128,11 @@ def test_participant_2012_uppercase_header():
     df = parse_participant(dt.date(2012, 1, 2), (FIX / "participant_20120102.csv").read_bytes())
     row = df.set_index("client_type").loc["FII"]
     assert row["fut_idx_long"] == 55396 and row["fut_idx_short"] == 1387
+
+
+def test_participant_with_shifted_labels_is_skipped_not_misread():
+    from src.nse_parse import parse_participant
+
+    df = parse_participant(dt.date(2013, 8, 22), (FIX / "participant_20130822.csv").read_bytes())
+    assert df is not None and df.empty
+    assert parse_participant(dt.date(2013, 8, 22), b"<html>Access Denied</html>") is None

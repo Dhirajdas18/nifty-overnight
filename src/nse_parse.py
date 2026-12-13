@@ -35,9 +35,12 @@ def url_participant(d):
 
 def parse_participant(d, raw: bytes):
     lines = raw.decode("utf-8", "replace").splitlines()
-    head = next((i for i, ln in enumerate(lines)  # title optional; CLIENT_TYPE before ~2013
-                 if "client type" in ln.lower().replace("_", " ")), None)
+    norm = [ln.lower().replace("_", " ") for ln in lines]
+    head = next((i for i, ln in enumerate(norm)  # title optional; CLIENT_TYPE before ~2013
+                 if ln.startswith("client type") and "future index long" in ln), None)
     if head is None:
+        if any("future index long" in ln for ln in norm):  # NSE file with labels shifted
+            return pd.DataFrame(columns=["client_type", *PART_COLS])  # (2013-08-22): skip day
         return None
     df = pd.read_csv(io.StringIO("\n".join(lines[head:])))
     df.columns = (df.columns.str.strip().str.lower().str.replace("future", "fut")
