@@ -32,6 +32,7 @@ def run(clean=CLEAN, out=Path("results")) -> str:
               f"{len(gaps)} sessions present in fut_daily/cm_daily but missing from index_daily "
               "(nights into them are dropped by every study)" + (":" if len(gaps) else "."), ""]
     lines += [f"- {d.date()}" for d in gaps] + ([""] if len(gaps) else [])
+    table = []
     for name in ["NIFTY", "BANKNIFTY", "SENSEX"]:
         ds = build_dataset(name, clean)
         pred = walk_forward(ds)
@@ -41,6 +42,7 @@ def run(clean=CLEAN, out=Path("results")) -> str:
             if len(sc):  # the trading row lives in futures.md (dated costs, calendar time)
                 sc = sc[sc["model"] != "logistic_signal_strategy"].dropna(axis=1, how="all")
             lines += [f"### {part} ({len(p)} days)", "", "Metrics", "", md_table(sc), ""]
+            table.append(sc.assign(index=name, part=part))
         known = ds.dropna(subset=["target_gap"])
         for part, d in split(known, known["target_date"]).items():
             lines += [f"Diagnostics, {part}", "", md_table(run_diagnostics(d)), ""]
@@ -48,4 +50,6 @@ def run(clean=CLEAN, out=Path("results")) -> str:
     text = "\n".join(lines)
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / "base.md").write_text(text)
+    if table:
+        pd.concat(table).to_csv(Path(out) / "base.csv", index=False)
     return text

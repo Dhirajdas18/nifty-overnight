@@ -16,6 +16,8 @@ Small issues reviewers found during the build and left for later. None changes a
 - Study constants live in the study modules, not `config.py`; the stocks study uses Newey-West with 3 lags; duplicate 15:25 bars are not guarded.
 - The `commit` concurrency group in `data.yml` can cancel a pending commit job.
 
+- XGBoost results differ slightly between machines (Apple ARM vs the x86 GitHub runner) despite `random_state=42`: about 0.2 points of out-of-sample R² before 2025. README numbers come only from the GitHub `study` run.
+
 ## Tests
 - No test that a `FetchError` mid-run keeps the progress already saved, or that a retry recovers.
 - No test for `regime_label`, special-session exclusion in the options study, a dated cost-rate change, or zero-night edge cases.

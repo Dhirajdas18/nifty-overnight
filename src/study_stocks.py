@@ -119,6 +119,9 @@ def run(clean: Path, out: Path) -> str:
     md = "\n".join(lines) + "\n"
     out.mkdir(parents=True, exist_ok=True)
     pooled.to_csv(out / "stocks.csv")
+    # per-day equal-weight night and day returns behind the pooled table (README chart)
+    r.merge(uni, on=["month", "symbol"]).groupby("date")[["night", "day"]].mean().to_csv(
+        out / "stocks_daily.csv")
     sort.to_csv(out / "stocks_sort.csv")
     (out / "stocks.md").write_text(md)
     return md

@@ -87,7 +87,7 @@ DIAG = ("DIAGNOSTIC, not tradable before 2026-12-07: the signal uses the 15:30 i
         "after the close print only from 2026-12-07. Excluded from every headline and verdict.")
 
 
-def _symbol(sym, fut, cal, clean, md, csvs, trials):
+def _symbol(sym, fut, cal, clean, md, csvs, trials, nights_out=None):
     nr = night_returns(fut, cal, sym)
     drops = nr.attrs
     nr = nr.set_index("date", drop=False)
@@ -104,6 +104,9 @@ def _symbol(sym, fut, cal, clean, md, csvs, trials):
          "long gross (entry last, >=UDIFF)": long_l[long_l.index >= UDIFF_START],
          "long net (entry last, >=UDIFF)": (long_l - cost)[long_l.index >= UDIFF_START]}
     trials[f"{sym} always-long"] = by_target(long_c - cost)
+    if nights_out is not None:  # per-night series for the README chart, by target date
+        per = pd.DataFrame({"gross": by_target(long_c), "net": by_target(long_c - cost)})
+        nights_out.append(per.rename_axis("date").reset_index().assign(symbol=sym))
     ds = build_dataset(sym, clean)
     gap = np.expm1(ds["target_gap"]).reindex(nr.index)
     sig_net, sig_note = None, ""
@@ -179,10 +182,10 @@ def run(clean=CLEAN, out=RESULTS) -> str:
           "index row are dropped.",
           f"Dev < 2025-01-01, holdout >= 2025-01-01, by the date the return happens. "
           f"Signal thresholds {LONG_P}/{SHORT_P} fixed.", ""]
-    csvs, trials = [], {}
+    csvs, trials, nights_out = [], {}, []
     for sym in SYMBOLS:
         if (fut.symbol == sym).any():
-            _symbol(sym, fut, cal, clean, md, csvs, trials)
+            _symbol(sym, fut, cal, clean, md, csvs, trials, nights_out)
     dt, k = deflated_table(trials)
     if k:
         md += ["## Deflated Sharpe, dev only", "",
@@ -191,6 +194,8 @@ def run(clean=CLEAN, out=RESULTS) -> str:
                "close. The signal-timed rows are diagnostic (not tradable before 2026-12-07).", "",
                _md(dt), ""]
     pd.concat(csvs).to_csv(out / "futures.csv", index=False)
+    if nights_out:
+        pd.concat(nights_out).to_csv(out / "futures_nights.csv", index=False)
     text = "\n".join(md)
     (out / "futures.md").write_text(text)
     return text

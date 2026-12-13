@@ -46,6 +46,7 @@ def run(clean=CLEAN, out=Path("results")) -> str:
              "where the set's extra features are real values (not median-imputed). "
              f"{len(FEATURE_SETS) - 1} sets are compared on two losses, so a single positive t "
              "is not evidence on its own (multiple testing).", ""]
+    table = []
     for part in ("dev", "holdout"):
         rows = []
         for name, cols in FEATURE_SETS.items():
@@ -64,7 +65,9 @@ def run(clean=CLEAN, out=Path("results")) -> str:
                 row.update({f"{k} diff": r["mean_diff"], f"{k} t": r["t"], "n": r["n"]})
             rows.append(row)
         lines += [f"## {part}", "", md_table(pd.DataFrame(rows)), ""]
+        table += [{"part": part, **r} for r in rows]
     text = "\n".join(lines)
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / "features.md").write_text(text)
+    pd.DataFrame(table).to_csv(Path(out) / "features.csv", index=False)
     return text

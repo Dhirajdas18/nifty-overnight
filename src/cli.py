@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import (
+    charts,
     closecheck,
     gapsize,
     report_base,
@@ -143,7 +144,7 @@ def report(name, clean=CLEAN, out=RESULTS) -> list[str]:
     """Run one study or all. A study that raises gets "error: <msg>" in its .md and the rest
     still run; returns the names that failed."""
     failed = []
-    for n in (REPORTS if name == "all" else [name]):
+    for n in (REPORTS if name == "all" else [] if name == "charts" else [name]):
         try:
             REPORTS[n](clean, out)
         except FileNotFoundError as e:  # input table not fetched yet: skip, don't fail the run
@@ -166,6 +167,8 @@ def report(name, clean=CLEAN, out=RESULTS) -> list[str]:
             print(f"{n} error: {e!r}")
             continue
         print("wrote", Path(out) / f"{n}.md")
+    if name in ("all", "charts"):  # README charts, drawn from the CSVs the studies wrote
+        charts.run(out=out, img=Path(out).resolve().parent / "docs" / "img")
     return failed
 
 
@@ -179,7 +182,7 @@ def build_parser():
     f.add_argument("--reset", action="store_true",
                    help="fo only: delete fut_daily, opt_daily and their status file, then fetch")
     r = sub.add_parser("report")
-    r.add_argument("name", choices=[*REPORTS, "all"])
+    r.add_argument("name", choices=[*REPORTS, "charts", "all"])
     return p
 
 
