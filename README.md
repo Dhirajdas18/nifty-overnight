@@ -1,136 +1,169 @@
-# NIFTY overnight gap research
+# NIFTY Overnight Gap
 
-Indian index returns split into two very different pieces: the night (yesterday's close to today's open) and the day (open to close). This project measures the night piece on official exchange data from 2010 onward, then asks whether any of it can actually be captured after real, dated trading costs: through index futures, through short option straddles, or through individual stocks. Every number in the results is produced by code in this repository and refreshed by GitHub Actions, with nothing run by hand.
+[![CI](https://github.com/Dhirajdas18/nifty-overnight/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhirajdas18/nifty-overnight/actions/workflows/ci.yml)
+[![Study](https://github.com/Dhirajdas18/nifty-overnight/actions/workflows/study.yml/badge.svg)](https://github.com/Dhirajdas18/nifty-overnight/actions/workflows/study.yml)
 
-**Status:** code and tests are complete. The full history (to 2026-12-11) is downloaded and committed, and the `data` workflow adds new days every Saturday. Findings below come from the latest `study` run.
+The Nifty's return split into the night (yesterday's close to today's open) and the day, measured
+on official NSE files from 2012 to 2026-12-11, and tested for whether the night can be captured
+after dated trading costs through index futures, option straddles or single stocks. Data, studies
+and charts are refreshed every week by GitHub Actions.
 
 ## Features
 
-- [x] Resumable downloaders for NSE index, F&O, cash-market and participant files, NSE IX GIFT Nifty files, and Yahoo daily and 5-minute data, with a per-day status file so an interrupted run carries on where it stopped
-- [x] One trading calendar for every study, built from the exchange files, so a night never spans a missing or special session
-- [x] Dated statutory costs (STT, stamp duty, exchange charge, SEBI fee, GST), each with a source, charged on each leg at that leg's own date
-- [x] Futures study: does the overnight drift survive costs when traded through the near-month future?
-- [x] Gap-size forecasts: HAR, EGARCH and historical quantiles, scored with pinball loss on the same nights
-- [x] Options study: overnight at-the-money short straddle on NIFTY, with each leg's cost charged on its own premium
-- [x] Feature-set experiments: Asian markets, calendar effects, lagged FII positioning, US/ADR/GIFT pre-open data, each compared against the base model on the same nights
-- [x] Stocks study: night vs day returns across the 50 most traded stocks, with a paired test
-- [x] Closing-print check: official close vs the last 5-minute bar, before and after the December 2026 closing-auction change
-- [x] Results from the full study run (data to 2026-12-11)
+- [x] Overnight futures: the near-month Nifty and Bank Nifty future bought at the close and sold at the next open, after dated costs
+- [x] Forecasting the gap: ridge, gradient boosting, XGBoost and logistic models, walk-forward on unseen nights
+- [x] Extra data: Asian and US markets, Indian ADRs, GIFT Nifty, FII positions and calendar effects against the base model
+- [x] Gap size: HAR, EGARCH and historical quantile forecasts scored with pinball loss
+- [x] Overnight short straddle on the Nifty, each leg charged at its own date's costs
+- [x] Single stocks: night against day returns for the 50 most traded stocks
+- [x] Closing print: the official close against the last five-minute bar, before and after the closing auction
 
 ## Findings
 
-Numbers come from the `study` run on data to 2026-12-11. Dev is every night before 2025-01-01; holdout is 2025-01-01 onward and was never used to choose anything. bp = basis points (0.01%). t is a Newey-West t-statistic; roughly, |t| above 2 means the effect is unlikely to be noise.
+Development is every night before 2025-01-01; the holdout is 2025-01-01 onward. bp = 0.01%. t is a Newey-West t-statistic: beyond ±2, unlikely to be noise. Every number comes from `results/*.md`, written by `python -m src.cli report all`.
 
-1. **Holding index futures overnight does not pay after costs.** Buying the nearest Nifty future at the close and selling at the next open made +3.2 bp a night before costs in dev (t 2.6), but −0.6 bp after dated taxes and 1 bp slippage per side (t −0.5). In the holdout it lost 7.3 bp a night after costs (t −3.3). Bank Nifty is similar: +1.2 bp net in dev (t 0.8), −5.8 bp in the holdout (t −2.5). The futures night return also trails the index gap by 8.5 bp a night in dev (t −15.3), so the index gap overstates what a futures trade could capture. (`results/futures.md`)
+In short: the overnight gap is real and its size predictable, but neither index futures nor the overnight straddle earns money after costs.
 
-2. **Models cannot call the direction of the gap.** On 1,444 walk-forward nights (the first 60% of history is training only), the best regression, XGBoost, explains 5.2% of the gap's variance in dev and 0.2% in the holdout. The best classifier's AUC is 0.57 in both periods, and balanced accuracy is 0.49-0.50, no better than guessing. Trading on the model's signal instead of always holding long made no difference (t 0.64 dev, −0.36 holdout), and that signal uses the 15:30 close, so it could not have been traded before 2026-12-07 anyway. (`results/base.md`, `results/futures.md`)
+### 1. Holding index futures overnight loses money after costs
 
-3. **What predicts the open is only known after the close.** US index returns, Indian ADRs and GIFT Nifty all improve forecasts of the next open (dev t 6.8, 6.5 and 4.1 on squared error; GIFT holdout t 2.6). All three are only known overnight, after Indian futures stop trading, so they forecast the open but cannot be traded at the close. Information available at the close (Asian markets, calendar effects, FII positions) shows no reliable gain; one holdout result (FII on log loss, t 3.7) is one of 24 comparisons and not evidence on its own. (`results/features.md`)
+<a href="docs/img/futures.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/futures.png"><img src="docs/img/futures.gif" alt="Cumulative overnight return of Nifty and Bank Nifty futures before and after costs, 2012 to 2026" width="720"></picture></a>
 
-4. **Gap size is forecastable, direction is not.** HAR and EGARCH volatility models beat plain historical quantiles in the tails (Nifty dev pinball loss 9.4 vs 10.4 bp at the 5% quantile, 6.0 vs 7.8 bp at 95%), and their 90% bands cover 88-93% of nights. HAR and EGARCH are tied (difference t 1.2 dev, 0.3 holdout). (`results/gapsize.md`)
+Every night the nearest-expiry future is bought at the day's settlement price and sold at the next
+session's open (`src/study_futures.py`). Nights next to a special session or into a session with no
+index data are dropped (3,619 Nifty nights from 2012-02-17). Costs are the statutory rates in force
+on each leg's own date plus 1 bp of slippage per side. Before 2025 is development; 2025 onward is a
+holdout never used to choose anything.
 
-5. **Selling the overnight straddle loses after costs.** Shorting the at-the-money Nifty straddle at the close and buying back at the open made +0.6 bp a night gross (t 1.8, 3,605 nights) and −1.5 bp after costs and 0.5% slippage per leg (t −4.2). With zero slippage it is +0.3 bp (t 0.9), so there is no edge to protect. The worst night lost 290 bp of the index. The 90 nights since the closing auction began are positive (+1.7 to +4.5 bp) but too few to judge. (`results/options.md`)
+- **Before costs there was a small drift.** Nifty made +3.2 bp a night before 2025 (t 2.6), Bank Nifty +5.0 bp (t 3.5).
+- **Costs took all of it.** After costs Nifty made −0.6 bp a night before 2025 (t −0.5) and Bank Nifty +1.2 bp (t 0.8).
+- **The holdout was worse.** From 2025 Nifty lost 7.3 bp a night after costs (t −3.3) and Bank Nifty 5.8 bp (t −2.5).
+- **Futures capture less than the index gap.** The futures night return trailed the index gap by 8.5 bp a night before 2025 (t −15.3).
 
-6. **Large stocks rise at night and fall during the day, but less so lately.** Across the 50 most traded stocks, the average night return was +14.6 bp a day and the day return −11.4 bp in dev, a gap of 26.0 bp (t 12.3). In the holdout the gap is 4.9 bp (t 1.2). Stocks with the strongest past overnight returns kept outperforming at night the next month (dev +13.3 bp a day, t 7.2; holdout +8.3 bp, t 2.8). These figures are before costs and describe the pattern; they are not a tested strategy. (`results/stocks.md`)
+### 2. No model can call the direction of the gap
 
-7. **The 15:25 bar is a close proxy for the official close only in the 20-minute auction regime.** Its mean absolute gap to the official close is 1.6 bp over 54 days there, against 11.9 bp in the 5 days of the earlier 10-minute regime. (`results/close.md`)
+<a href="docs/img/models.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/models.png"><img src="docs/img/models.gif" alt="Out-of-sample R squared of four regression models and AUC above a coin flip of three classifiers, before 2025 and from 2025" width="720"></picture></a>
 
-In short: the overnight gap is real and its size is predictable, but with the trades tested here (index futures, the overnight straddle) there is no profit after costs.
+Ridge, gradient boosting and XGBoost forecast the size of the next gap and logistic, gradient
+boosting and XGBoost classifiers its sign, from features known at the close (`src/report_base.py`).
+Each model is refitted every 20 nights on past rows only; the first 60% of nights are training only,
+leaving 966 scored nights before 2025 and 478 from 2025.
 
-## How the research is set up
+- **Size: almost nothing explained.** The best model, XGBoost, explains 5.2% of the gap's variance before 2025 and 0.2% from 2025.
+- **Direction: a coin flip.** The best AUC is 0.57 in both periods and balanced accuracy is 0.49–0.50.
+- **Trading the signal changed nothing.** Signal-timed futures against always long: t 0.64 before 2025, −0.36 from 2025; the signal needs the 15:30 close, so it was not tradable before 2026-12-07 anyway.
 
-### Target
+### 3. What predicts the open arrives after the close
 
-For session $t$ and the next trading session $t+1$:
+<a href="docs/img/features.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/features.png"><img src="docs/img/features.gif" alt="Gain over the base model, as a t-statistic, from six sets of extra data, before 2025 and from 2025" width="720"></picture></a>
 
-$$y_{t+1} = \log\frac{Open_{t+1}}{Close_t}$$
+Each set of extra columns is added to the base Nifty model and compared with it on the same
+walk-forward nights by the per-night difference in squared error, with a Newey-West t-statistic
+(`src/study_features.py`). Sets marked with * are only known overnight, after futures stop trading.
 
-All inputs are known by the close of session $t$ (or, for features tagged `pre_open`, before the next open). Nothing from session $t+1$ is used as an input.
+- **Overnight data helps a lot.** US markets (t 6.8), Indian ADRs (6.5) and GIFT Nifty (4.1) all improve the forecast before 2025; Indian ADRs (t 3.1) and GIFT Nifty (2.6) still do from 2025.
+- **But it cannot be traded at the close.** All three arrive after the Indian close, so they forecast the open without giving a price to trade at.
+- **Data known at the close adds nothing reliable.** Asian markets, calendar effects and FII positions are near zero before 2025; calendar effects (t 2.1) and FII positions on log loss (3.7) pass 2 only from 2025, two of 24 comparisons.
 
-### Calendar rule
+### 4. The size of the gap is forecastable
 
-Sessions are the union of dates found in the index, futures and cash-market files (`src/calendar.py`). A night is dropped, and counted in the report, when either end is a special session (a weekend session or a Muhurat session from `src/special_sessions.csv`, every date with two sources) or when the next session has no index data. Sessions with F&O or cash data but no index row are listed under "Data gaps" in `results/base.md`.
+<a href="docs/img/gapsize.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/gapsize.png"><img src="docs/img/gapsize.gif" alt="Pinball loss of HAR, EGARCH and past-quantile forecasts of the Nifty gap at three quantiles, before 2025 and from 2025" width="720"></picture></a>
 
-### Development and holdout
+HAR (a regression on average squared gaps over 1, 5 and 22 sessions) and EGARCH forecast the 5%,
+50% and 95% quantiles of the next gap, refitted every 20 sessions on past data, against plain
+historical quantiles (`src/gapsize.py`). Scored by pinball loss on 1,661 common nights.
 
-Everything before 2025-01-01 is development; 2025-01-01 onward is holdout (`HOLDOUT_START` in `src/config.py`). The split uses the date the return happens, so no development row's outcome falls inside the holdout. Models are walk-forward: each forecast is fitted only on rows whose outcome was already known.
+- **Volatility models beat past quantiles in the tails.** Nifty before 2025: 9.4 against 10.4 bp at the 5% quantile, 6.0 against 7.8 bp at 95%.
+- **Their bands are honest.** The 90% bands cover 88–93% of nights for Nifty and Bank Nifty.
+- **HAR and EGARCH are tied.** Difference t 1.2 before 2025 and 0.3 from 2025.
 
-### Statistics
+### 5. Selling the overnight straddle loses after costs
 
-- Means are tested with Newey-West t-statistics; strategy pairs with paired tests and the Jobson-Korkie/Memmel Sharpe difference.
-- The deflated Sharpe ratio runs on development nights only, counting each genuinely different strategy once.
-- Returns are annualised by calendar time, not by an assumed 252 nights.
-- The feature report notes that several sets are compared, so one positive t-statistic is not evidence on its own.
+<a href="docs/img/options.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/options.png"><img src="docs/img/options.gif" alt="Cumulative overnight P&L of a short at-the-money Nifty straddle before and after costs, 2012 to 2026" width="720"></picture></a>
 
-### What can actually be traded
+Each night the at-the-money Nifty call and put with the nearest expiry are sold at the close and
+bought back at the next open (`src/study_options.py`), 3,605 nights. Each leg pays its own date's
+statutory costs plus 0.5% of the premium as slippage. P&L is in basis points of the Nifty.
 
-The index close is set from 15:00 to 15:30 IST. Until 2026-12-07 index futures also stopped trading at 15:30, so a signal that needs the close could not be traded at that close. Features that need the closing print are tagged `close_print`, and the signal-timed futures variant is labelled diagnostic, not tradable, before 2026-12-07. From that date futures trade until 15:45, after the closing auction.
+- **Gross, a tiny edge.** +0.6 bp a night (t 1.8), winning 58% of nights.
+- **Net, a loss.** −1.5 bp a night after costs (t −4.2); with zero slippage +0.3 bp (t 0.9).
+- **Rare nights are brutal.** The worst night lost 290 bp of the index.
+- **Since the closing auction, too few nights to judge.** 90 nights, +1.7 to +4.5 bp.
 
-## Data sources
+### 6. Stocks rise at night and fall by day, less so lately
 
-| Source | Files | From | Notes |
-|---|---|---|---|
-| NSE | F&O bhavcopy, cash bhavcopy | 2010-01-04 | F&O format changed on 2024-07-08; both formats parsed. Futures close is the settlement price (last half-hour VWAP) |
-| NSE | index closes | 2012-02-21 | NSE's archive has no earlier files, so the index-based nights start here. India VIX is in the files only from 2014-05-14 |
-| NSE | participant open interest | 2012-01-02 | no earlier files; 2013-08-22 is skipped because NSE shifted that file's row labels |
-| NSE IX | GIFT Nifty session 1 and session 2 files | 2023-07-03 | free daily files, no 09:00 price |
-| Yahoo Finance | SENSEX, Bank Nifty, Asian and US indices, Indian ADRs, USD/INR | 2007 | Nifty 5-minute bars only for the last ~60 days, appended each weekday |
+<a href="docs/img/stocks.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/stocks.png"><img src="docs/img/stocks.gif" alt="Cumulative average night and day returns of the 50 most traded stocks, 2012 to 2026" width="720"></picture></a>
 
-Downloads pause 0.5 s between files and identify themselves with a plain research user agent. A 404 counts as missing only when the date is more than 7 days old.
+Each month's 50 most traded stocks (by the prior month's median turnover) are averaged equally
+each day: night = open over the previous close, day = close over open (`src/study_stocks.py`).
+Before costs; it describes the pattern, it is not a tested strategy.
 
-## Costs
+- **A large split before 2025.** Night +14.6 bp a day, day −11.4 bp; the gap of 26.0 bp has t 12.3.
+- **Much smaller from 2025.** The gap is 4.9 bp (t 1.2).
+- **Past night winners kept winning at night.** Top minus bottom quintile by past-year night return: +13.3 bp a day next month before 2025 (t 7.2), +8.3 bp from 2025 (t 2.8).
 
-Statutory costs only, dated in `src/cost_schedule.csv`; brokerage is excluded. Slippage is added per side from `SLIPPAGE` in `src/config.py` (1 bp of notional for futures, 0.5% of premium for options).
+### 7. The 15:25 bar tracks the close only in the 20-minute auction
 
-STT is sourced for the whole span: futures 0.017% until 2013-05-31 and 0.01% from 2013-06-01 (NSE circular 1/2013), then 0.0125% from 2023-04-01, 0.02% from 2024-10-01 and 0.05% from 2026-04-01. Rows that could not be fully sourced:
+<a href="docs/img/close.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/close.png"><img src="docs/img/close.gif" alt="Difference between the 15:25 five-minute bar close and the official Nifty close, by day" width="720"></picture></a>
 
-| Component | Instrument | Dates | What is not verified |
-|---|---|---|---|
-| Stamp duty (buy) | futures, options | 2010-01-01 to 2020-07-01 | state-wise duty replaced by one assumed uniform rate |
-| NSE transaction charge | futures, options | 2010-01-01 to 2021-01-01 | rate before 2021 |
-| SEBI fee | futures, options | 2010-01-01 onward | only the current rate is confirmed |
-| GST on charges | futures, options | 2010-01-01 to 2017-07-01 | service tax was lower than the 18% used |
+The official Nifty close is compared with the close of the 15:25 five-minute bar
+(`src/closecheck.py`) for the days Yahoo still serves bars, split by closing-auction regime.
+
+- **20-minute auction: close.** Mean absolute gap 1.6 bp over 54 days.
+- **10-minute auction: not close.** 11.9 bp over 5 days.
 
 ## Quick start
 
-Needs [uv](https://docs.astral.sh/uv/) and Python 3.12.
-
 ```bash
-git clone https://github.com/Dhirajdas18/nifty-overnight.git
-cd nifty-overnight
 uv sync
-uv run pytest -q                                   # offline tests on fixtures
-uv run python -m src.cli fetch index --start 2024-01-01 --max-minutes 10
-uv run python -m src.cli report all                # writes results/*.md
+uv run pytest -q                                          # offline tests on fixtures
+uv run python -m src.cli fetch index --start 2024-01-01   # also: participant, fo, cm, gift,
+                                                          # yahoo, bars
+uv run python -m src.cli report all                       # every study -> results/, then charts
+                                                          # -> docs/img; one study: base, gapsize,
+                                                          # features, futures, options, stocks,
+                                                          # close, charts
 ```
 
-The first full download ran once on a laptop; since then the `data` workflow keeps it current. `python run_project.py --start 2010-01-01` still runs the original Yahoo-only version of the models for comparison.
-
-## Cloud pipeline
-
-| Workflow | When | Does |
-|---|---|---|
-| `ci.yml` | push, pull request | ruff and pytest |
-| `data.yml` | Saturdays 02:00 UTC, or manually | fetches index first, then participant, F&O, cash, GIFT and Yahoo in parallel, and commits the tables. Resumable: run it again until the status files reach 2010. The `fo_reset` input re-fetches all F&O data after a parser change |
-| `bars.yml` | weekdays 11:30 UTC | appends the latest Nifty 5-minute bars |
-| `study.yml` | after every `data` run, or manually | runs every study and commits `results/`; one failing study does not stop the others |
-
-Fetches stop at yesterday (IST). Each workflow has its own concurrency group, they write different paths, and every push retries after `git pull --rebase`.
+The cleaned tables in `data/clean/` are committed, so `report all` runs without downloading.
+`python run_project.py --start 2010-01-01` still runs the original Yahoo-only version of the models.
 
 ## Design
 
-| Module | Role |
-|---|---|
-| `src/cli.py` | `fetch <dataset>` and `report <name>` |
-| `src/http.py`, `src/store.py` | downloads with retries; resumable per-day fetch with atomic saves |
-| `src/nse_parse.py`, `src/nseix_parse.py`, `src/yahoo.py` | file parsers and Yahoo downloads |
-| `src/calendar.py`, `src/special_sessions.csv` | trading sessions and the night rule |
-| `src/costs.py`, `src/cost_schedule.csv` | dated statutory costs |
-| `src/features.py`, `src/features_extra.py`, `src/models.py`, `src/validation.py` | features, models, walk-forward |
-| `src/evaluation.py` | Newey-West, paired tests, Sharpe difference, deflated Sharpe, pinball loss |
-| `src/report_base.py`, `src/gapsize.py`, `src/study_*.py`, `src/closecheck.py` | one module per `results/<name>.md` |
-| `src/data.py`, `src/reporting.py`, `run_project.py` | original Yahoo-only path |
+- `src/cli.py`: `fetch <dataset>` and `report <name>`; a study that fails writes `error: …` to
+  its report and the others still run.
+- `src/http.py`, `src/store.py`: downloads with retries; a resumable per-day fetch that keeps a
+  status file of every weekday (`ok`, `missing` or `pending`) and saves atomically.
+- `src/nse_parse.py`, `src/nseix_parse.py`, `src/yahoo.py`: parsers for NSE index, F&O (old and
+  UDiFF formats), cash and participant files, NSE IX GIFT Nifty files and Yahoo data.
+- `src/calendar.py`, `src/special_sessions.csv`: trading sessions from the exchange files and the
+  night rule; weekend and Muhurat sessions each have two sources.
+- `src/costs.py`, `src/cost_schedule.csv`: statutory costs dated by leg (STT, stamp duty, exchange
+  charge, SEBI fee, GST), each with a source.
+- `src/features.py`, `src/features_extra.py`, `src/models.py`, `src/validation.py`: features,
+  models and the walk-forward loop.
+- `src/evaluation.py`: Newey-West t, paired tests, the Jobson-Korkie/Memmel Sharpe difference,
+  deflated Sharpe (development nights only) and pinball loss.
+- `src/report_base.py`, `src/gapsize.py`, `src/study_*.py`, `src/closecheck.py`: one module per
+  `results/<name>.md`, each also writing the CSV behind its chart.
+- `src/charts.py`, `src/plots.py`: one chart per finding, drawn only from `results/*.csv`.
+- `.github/workflows/`: `ci` (ruff, pytest) on every push; `data` every Saturday fetches new days
+  and commits the tables; `bars` appends Nifty 5-minute bars each weekday; `study` runs after
+  each `data` run and commits `results/` and `docs/img/`.
+- Conventions: the target is $\log(Open_{t+1}/Close_t)$; inputs are known by the close of $t$ (or,
+  for `pre_open` features, before the next open). The development/holdout split uses the date the
+  return happens. Returns are annualised by calendar time. Until 2026-12-07 futures stopped
+  trading at 15:30, so a signal that needs the close was not tradable then; such results are
+  labelled diagnostic.
+- Data: NSE F&O and cash files from 2010-01-04, index files from 2012-02-21 (none earlier),
+  India VIX from 2014-05-14, participant open interest from 2012-01-02, NSE IX GIFT Nifty from
+  2023-07-03, Yahoo for SENSEX, Asian and US indices, Indian ADRs and USD/INR. The futures close
+  is the settlement price. A night is dropped when either end is a special session or the next
+  session has no index data.
+- Costs: brokerage excluded; slippage 1 bp a side for futures, 0.5% of premium for options. Not
+  fully sourced: stamp duty before 2020-07-01 (one assumed rate), the NSE transaction charge
+  before 2021, the SEBI fee before today's rate, and GST before 2017-07-01 (service tax was
+  lower). Minor open issues are in `docs/known-issues.md`.
+- Charts: the garch-volatility palette and style; README charts are animated GIFs with a static
+  PNG for reduced-motion users.
 
-- Only out-of-sample walk-forward predictions are scored.
-- Development and holdout are reported side by side; nothing is tuned on the holdout.
-- This is research on public data, not trading advice. Opening prints can differ from prices you could actually trade, and a small edge before costs often disappears after them.
+Research only, not investment advice. MIT licence.

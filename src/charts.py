@@ -95,7 +95,7 @@ def features(res: Path, img: Path) -> None:
     ax.invert_yaxis()
     ax.set_title("Which extra data improves the forecast of the next open")
     ax.set_xlabel("Gain over the base model (t-statistic; beyond ±2 = unlikely to be noise)")
-    ax.legend(loc="lower right")
+    ax.legend(loc="upper right")
     ax.text(0.99, 0.02, "* known only overnight, after the Indian close",
             transform=ax.transAxes, ha="right", va="bottom", fontsize=9, color=plots.TEXT_2)
     plots.save(fig, img, "features")
