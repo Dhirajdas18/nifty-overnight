@@ -2,7 +2,7 @@
 
 Indian index returns split into two very different pieces: the night (yesterday's close to today's open) and the day (open to close). This project measures the night piece on official exchange data from 2010 onward, then asks whether any of it can actually be captured after real, dated trading costs: through index futures, through short option straddles, or through individual stocks. Every number in the results is produced by code in this repository and refreshed by GitHub Actions, with nothing run by hand.
 
-**Status:** code and tests are complete. The full history (to 2026-12-11) is downloaded and committed, and the `data` workflow adds new days every Saturday. The Findings section is filled from `results/` after the first `study` run.
+**Status:** code and tests are complete. The full history (to 2026-12-11) is downloaded and committed, and the `data` workflow adds new days every Saturday. Findings below come from the latest `study` run.
 
 ## Features
 
@@ -19,7 +19,23 @@ Indian index returns split into two very different pieces: the night (yesterday'
 
 ## Findings
 
-To be written from `results/*.md` after the first `study` run. Each finding will quote the report file that prints it.
+Numbers come from the `study` run on data to 2026-12-11. Dev is every night before 2025-01-01; holdout is 2025-01-01 onward and was never used to choose anything. bp = basis points (0.01%). t is a Newey-West t-statistic; roughly, |t| above 2 means the effect is unlikely to be noise.
+
+1. **Holding index futures overnight does not pay after costs.** Buying the nearest Nifty future at the close and selling at the next open made +3.2 bp a night before costs in dev (t 2.6), but −0.6 bp after dated taxes and 1 bp slippage per side (t −0.5). In the holdout it lost 7.3 bp a night after costs (t −3.3). Bank Nifty is similar: +1.2 bp net in dev (t 0.8), −5.8 bp in the holdout (t −2.5). The futures night return also trails the index gap by 8.5 bp a night in dev (t −15.3), so the index gap overstates what a futures trade could capture. (`results/futures.md`)
+
+2. **Models cannot call the direction of the gap.** On 1,444 walk-forward nights (the first 60% of history is training only), the best regression, XGBoost, explains 5.2% of the gap's variance in dev and 0.2% in the holdout. The best classifier's AUC is 0.57 in both periods, and balanced accuracy is 0.49-0.50, no better than guessing. Trading on the model's signal instead of always holding long made no difference (t 0.64 dev, −0.36 holdout), and that signal uses the 15:30 close, so it could not have been traded before 2026-12-07 anyway. (`results/base.md`, `results/futures.md`)
+
+3. **What predicts the open is only known after the close.** US index returns, Indian ADRs and GIFT Nifty all improve forecasts of the next open (dev t 6.8, 6.5 and 4.1 on squared error; GIFT holdout t 2.6). All three are only known overnight, after Indian futures stop trading, so they forecast the open but cannot be traded at the close. Information available at the close (Asian markets, calendar effects, FII positions) shows no reliable gain; one holdout result (FII on log loss, t 3.7) is one of 24 comparisons and not evidence on its own. (`results/features.md`)
+
+4. **Gap size is forecastable, direction is not.** HAR and EGARCH volatility models beat plain historical quantiles in the tails (Nifty dev pinball loss 9.4 vs 10.4 bp at the 5% quantile, 6.0 vs 7.8 bp at 95%), and their 90% bands cover 88-93% of nights. HAR and EGARCH are tied (difference t 1.2 dev, 0.3 holdout). (`results/gapsize.md`)
+
+5. **Selling the overnight straddle loses after costs.** Shorting the at-the-money Nifty straddle at the close and buying back at the open made +0.6 bp a night gross (t 1.8, 3,605 nights) and −1.5 bp after costs and 0.5% slippage per leg (t −4.2). With zero slippage it is +0.3 bp (t 0.9), so there is no edge to protect. The worst night lost 290 bp of the index. The 90 nights since the closing auction began are positive (+1.7 to +4.5 bp) but too few to judge. (`results/options.md`)
+
+6. **Large stocks rise at night and fall during the day, but less so lately.** Across the 50 most traded stocks, the average night return was +14.6 bp a day and the day return −11.4 bp in dev, a gap of 26.0 bp (t 12.3). In the holdout the gap is 4.9 bp (t 1.2). Stocks with the strongest past overnight returns kept outperforming at night the next month (dev +13.3 bp a day, t 7.2; holdout +8.3 bp, t 2.8). These figures are before costs and describe the pattern; they are not a tested strategy. (`results/stocks.md`)
+
+7. **The 15:25 bar is a close proxy for the official close only in the 20-minute auction regime.** Its mean absolute gap to the official close is 1.6 bp over 54 days there, against 11.9 bp in the 5 days of the earlier 10-minute regime. (`results/close.md`)
+
+In short: the overnight gap is real and its size is predictable, but with the trades tested here (index futures, the overnight straddle) there is no profit after costs.
 
 ## How the research is set up
 
