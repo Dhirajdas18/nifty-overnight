@@ -14,7 +14,8 @@ Small issues reviewers found during the build and left for later. None changes a
 - `schedule()` caches a mutable DataFrame.
 - A NaN Nifty close gives an empty options table silently.
 - Study constants live in the study modules, not `config.py`; the stocks study uses Newey-West with 3 lags; duplicate 15:25 bars are not guarded.
-- The `commit` concurrency group in `data.yml` can cancel a pending commit job.
+- The `clean-cache` concurrency group (the `data` merge job and `bars`) keeps one pending job: a third arrival cancels the pending one. Scheduled runs don't overlap; manual dispatches can.
+- The tables exist only in the Actions cache, which GitHub drops after 7 days without access. `bars` reads it every weekday; if it is lost, runs restart from the 2026-12-13 snapshot in git, and Yahoo's 5-minute bars older than about 60 days can't be fetched again.
 
 - XGBoost results differ slightly between machines (Apple ARM vs the x86 GitHub runner) despite `random_state=42`: about 0.2 points of out-of-sample R² before 2025. README numbers come only from the GitHub `study` run.
 

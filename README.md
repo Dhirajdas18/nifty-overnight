@@ -124,7 +124,9 @@ uv run python -m src.cli report all                       # every study -> resul
                                                           # close, charts
 ```
 
-The cleaned tables in `data/clean/` are committed, so `report all` runs without downloading.
+`data/clean/` in git is a snapshot from 2026-12-13, so `report all` runs without downloading.
+Newer tables stay in the GitHub Actions cache and are never committed: NSE, NSE IX and Yahoo
+terms forbid republishing their data.
 `python run_project.py --start 2010-01-01` still runs the original Yahoo-only version of the models.
 
 ## Design
@@ -147,8 +149,8 @@ The cleaned tables in `data/clean/` are committed, so `report all` runs without 
   `results/<name>.md`, each also writing the CSV behind its chart.
 - `src/charts.py`, `src/plots.py`: one chart per finding, drawn only from `results/*.csv`.
 - `.github/workflows/`: `ci` (ruff, pytest) on every push; `data` every Saturday fetches new days
-  and commits the tables; `bars` appends Nifty 5-minute bars each weekday; `study` runs after
-  each `data` run and commits `results/` and `docs/img/`.
+  into the Actions cache; `bars` adds Nifty 5-minute bars to it each weekday; `study` runs after
+  each `data` run on the newest cached tables and commits `results/` and `docs/img/`.
 - Conventions: the target is $\log(Open_{t+1}/Close_t)$; inputs are known by the close of $t$ (or,
   for `pre_open` features, before the next open). The development/holdout split uses the date the
   return happens. Returns are annualised by calendar time. Until 2026-12-07 futures stopped

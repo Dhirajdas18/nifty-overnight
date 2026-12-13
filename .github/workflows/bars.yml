@@ -5,7 +5,7 @@ on:
     - cron: "30 11 * * 1-5"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   # own group: a short frequent job must never share one with the long study or data runs
   group: bars
@@ -14,20 +14,22 @@ jobs:
   bars:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # shared with data.yml's merge job, so neither saves over the other's update
+    concurrency:
+      group: clean-cache
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+      # tables live in the Actions cache, not git (data terms forbid republishing; see data.yml)
+      - uses: actions/cache/restore@v6
+        with:
+          path: data/clean
+          key: clean-${{ github.run_id }}
+          restore-keys: clean-
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --no-dev
       - run: uv run python -m src.cli fetch bars
-      - name: Commit bars
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/clean/nifty_5m.parquet
-          git diff --cached --quiet && exit 0
-          git commit -m "data: add latest five-minute Nifty bars"
-          for i in 1 2 3 4 5; do
-            git pull --rebase && git push && exit 0
-            sleep $((i * 5))
-          done
-          exit 1
+      - uses: actions/cache/save@v6
+        with:
+          path: data/clean
+          key: clean-${{ github.run_id }}-${{ github.run_attempt }}

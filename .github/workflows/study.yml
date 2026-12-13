@@ -1,5 +1,5 @@
 name: study
-# Runs every study on the committed clean tables after each data run (any outcome) or on demand.
+# Runs every study on the newest clean tables in the Actions cache after each data run (any outcome) or on demand.
 on:
   workflow_run:
     workflows: [data]
@@ -16,6 +16,11 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v6
+        with:
+          path: data/clean
+          key: clean-${{ github.run_id }}
+          restore-keys: clean-
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --no-dev
       # exits non-zero if any study errored; the others' results are still committed

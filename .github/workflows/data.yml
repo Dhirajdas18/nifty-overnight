@@ -1,6 +1,9 @@
 name: data
 # Resumable: each run continues from the status files. Dispatch repeatedly until
 # 2010 -> today is covered (status files in data/clean/_status list every day as ok|missing).
+# The tables live in the Actions cache (key clean-<run>), never in git or artifacts: NSE, NSE IX
+# and Yahoo terms forbid republishing their data, and anyone can download a public repo's
+# artifacts. With no cache yet, runs start from the data/clean snapshot in git.
 on:
   schedule:
     - cron: "0 2 * * 6"
@@ -11,7 +14,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: data-run
   cancel-in-progress: false
@@ -21,23 +24,27 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v6
+        with:
+          path: data/clean
+          key: clean-${{ github.run_id }}
+          restore-keys: clean-
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --no-dev
       - run: uv run python -m src.cli fetch index --max-minutes 300
       - name: Stage files
         if: always()
         run: |
-          mkdir -p stage data/clean
+          mkdir -p stage/index data/clean
           cd data/clean
           for f in index_daily.parquet _status/index_daily.txt; do
-            [ -f "$f" ] && cp --parents "$f" ../../stage/ || true
+            [ -f "$f" ] && cp --parents "$f" ../../stage/index/ || true
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/cache/save@v6
         if: always()
         with:
-          name: data-index
-          path: stage
-          if-no-files-found: ignore
+          path: stage/index
+          key: stage-index-${{ github.run_id }}-${{ github.run_attempt }}
   fetch:
     needs: index
     if: ${{ !cancelled() }}
@@ -77,54 +84,80 @@ jobs:
               yahoo_daily.parquet
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v6
+        with:
+          path: data/clean
+          key: clean-${{ github.run_id }}
+          restore-keys: clean-
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/index
+          key: stage-index-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: mkdir -p stage/index data/clean && cp -R stage/index/. data/clean/
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --no-dev
-      - uses: actions/download-artifact@v4
-        with:
-          name: data-index
-          path: data/clean
-        continue-on-error: true
       - run: uv run python -m src.cli fetch ${{ matrix.ds }} ${{ matrix.args }}
       - name: Stage files
         if: always()
         env:
           PATHS: ${{ matrix.paths }}
         run: |
-          mkdir -p stage data/clean
+          mkdir -p stage/${{ matrix.ds }} data/clean
           cd data/clean
           for f in $PATHS; do
-            [ -f "$f" ] && cp --parents "$f" ../../stage/ || true
+            [ -f "$f" ] && cp --parents "$f" ../../stage/${{ matrix.ds }}/ || true
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/cache/save@v6
         if: always()
         with:
-          name: data-${{ matrix.ds }}
-          path: stage
-          if-no-files-found: ignore
-  commit:
+          path: stage/${{ matrix.ds }}
+          key: stage-${{ matrix.ds }}-${{ github.run_id }}-${{ github.run_attempt }}
+  merge:
     needs: [index, fetch]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # shared with bars.yml: restore the newest tables, overlay this run's files, save, one at a time
     concurrency:
-      group: data-commit
+      group: clean-cache
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v6
         with:
-          pattern: data-*
           path: data/clean
-          merge-multiple: true
-      - name: Commit clean tables
+          key: clean-${{ github.run_id }}
+          restore-keys: clean-
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/index
+          key: stage-index-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/participant
+          key: stage-participant-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/fo
+          key: stage-fo-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/cm
+          key: stage-cm-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/gift
+          key: stage-gift-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: stage/yahoo
+          key: stage-yahoo-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Overlay this run's files
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/clean
-          git diff --cached --quiet && exit 0
-          git commit -m "data: update clean tables and status files"
-          for i in 1 2 3 4 5; do
-            git pull --rebase && git push && exit 0
-            sleep $((i * 5))
-          done
-          exit 1
+          mkdir -p data/clean
+          for d in stage/*/; do cp -R "$d". data/clean/; done
+          ls -la data/clean
+      - uses: actions/cache/save@v6
+        with:
+          path: data/clean
+          key: clean-${{ github.run_id }}-${{ github.run_attempt }}
