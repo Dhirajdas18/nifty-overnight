@@ -2,7 +2,7 @@
 
 Indian index returns split into two very different pieces: the night (yesterday's close to today's open) and the day (open to close). This project measures the night piece on official exchange data from 2010 onward, then asks whether any of it can actually be captured after real, dated trading costs: through index futures, through short option straddles, or through individual stocks. Every number in the results is produced by code in this repository and refreshed by GitHub Actions, with nothing run by hand.
 
-**Status:** code and tests are complete. The first full data download (2010 to today) is running in GitHub Actions; the Findings section is filled from `results/` when it finishes.
+**Status:** code and tests are complete. The full history (to 2026-12-11) is downloaded and committed, and the `data` workflow adds new days every Saturday. The Findings section is filled from `results/` after the first `study` run.
 
 ## Features
 
@@ -19,7 +19,7 @@ Indian index returns split into two very different pieces: the night (yesterday'
 
 ## Findings
 
-To be written from `results/*.md` after the first full cloud run. Each finding will quote the report file that prints it.
+To be written from `results/*.md` after the first `study` run. Each finding will quote the report file that prints it.
 
 ## How the research is set up
 
@@ -54,7 +54,9 @@ The index close is set from 15:00 to 15:30 IST. Until 2026-12-07 index futures a
 
 | Source | Files | From | Notes |
 |---|---|---|---|
-| NSE | index closes, F&O bhavcopy, cash bhavcopy, participant open interest | 2010 | F&O format changed on 2024-07-08; both formats parsed. Futures close is the settlement price (last half-hour VWAP) |
+| NSE | F&O bhavcopy, cash bhavcopy | 2010-01-04 | F&O format changed on 2024-07-08; both formats parsed. Futures close is the settlement price (last half-hour VWAP) |
+| NSE | index closes | 2012-02-21 | NSE's archive has no earlier files, so the index-based nights start here |
+| NSE | participant open interest | 2012-01-02 | no earlier files; 2013-08-22 is skipped because NSE shifted that file's row labels |
 | NSE IX | GIFT Nifty session 1 and session 2 files | 2023-07-03 | free daily files, no 09:00 price |
 | Yahoo Finance | SENSEX, Bank Nifty, Asian and US indices, Indian ADRs, USD/INR | 2007 | Nifty 5-minute bars only for the last ~60 days, appended each weekday |
 
@@ -86,7 +88,7 @@ uv run python -m src.cli fetch index --start 2024-01-01 --max-minutes 10
 uv run python -m src.cli report all                # writes results/*.md
 ```
 
-The full history is fetched by the `data` workflow, not locally. `python run_project.py --start 2010-01-01` still runs the original Yahoo-only version of the models for comparison.
+The first full download ran once on a laptop; since then the `data` workflow keeps it current. `python run_project.py --start 2010-01-01` still runs the original Yahoo-only version of the models for comparison.
 
 ## Cloud pipeline
 
