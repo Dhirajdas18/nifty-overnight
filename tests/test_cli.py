@@ -291,3 +291,16 @@ def test_base_report_has_data_gaps_and_no_strategy_row(tmp_path):
     md = report_base.run(c, tmp_path / "res")
     assert "## Data gaps" in md and "- 2026-07-01" in md
     assert "logistic_signal_strategy" not in md and "net_sharpe_annualized" not in md
+
+
+def test_fetch_gift_passes_a_date_start(monkeypatch, tmp_path):
+    import datetime as dt
+
+    seen = []
+    monkeypatch.setattr(cli, "fetch_days",
+                        lambda name, url, parse, start, *a, **k: seen.append(start))
+    try:
+        cli._fetch_gift(dt.date(2010, 1, 1), dt.date(2023, 7, 10), 1, tmp_path)
+    except Exception:
+        pass  # only the start handed to fetch_days matters here
+    assert seen and all(type(s) is dt.date and s == dt.date(2023, 7, 3) for s in seen)

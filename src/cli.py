@@ -105,7 +105,7 @@ def _fetch_fo(start, end, minutes, clean, reset=False):
 
 
 def _fetch_gift(start, end, minutes, clean):
-    start = max(start, GIFT_START)
+    start = max(pd.Timestamp(start), GIFT_START).date()
     for s in (1, 2):
         fetch_days(f"gift_s{s}", lambda d, s=s: url_gift(d, s),
                    functools.partial(parse_gift, session=s), start, end, minutes / 2,
