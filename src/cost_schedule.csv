@@ -1,10 +1,11 @@
 start,instrument,component,side,base,rate,source
-2010-01-01,fut,stt,sell,notional,0.0001,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 (0.01% sell side before 2023-04-01; earlier dates not checked)
+2010-01-01,fut,stt,sell,notional,0.00017,"https://zerodha.com/z-connect/?p=121 (0.017% on F&O sell side before 2013-06-01); cut by Finance Act 2013 per NSE circular 1/2013 https://nsearchives.nseindia.com/content/circulars/FATAX23500.pdf"
+2013-06-01,fut,stt,sell,notional,0.0001,"NSE circular 1/2013 dated 2013-05-24, https://nsearchives.nseindia.com/content/circulars/FATAX23500.pdf (sale of futures 0.01% from 2013-06-01)"
 2023-04-01,fut,stt,sell,notional,0.000125,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023
 2024-10-01,fut,stt,sell,notional,0.0002,https://zerodha.com/z-connect/business-updates/revision-in-exchange-transaction-charges-and-securities-transaction-tax-from-october-1-2024
 2026-04-01,fut,stt,sell,notional,0.0005,https://www.angelone.in/news/market-updates/stt-hike-on-f-o-trade-effective-today-april-1-check-revised-stt-on-nifty-50-lot (Union Budget 2026-27)
-2010-01-01,opt,stt,sell,premium,0.00017,UNVERIFIED: 0.017% before 2016-04-01 from memory; see https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 for the 2023 rate only
-2016-04-01,opt,stt,sell,premium,0.0005,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023 (0.05% before 2023-04-01; UNVERIFIED: 2016-04-01 start date)
+2010-01-01,opt,stt,sell,premium,0.00017,"NSE circular 1/2013 https://nsearchives.nseindia.com/content/circulars/FATAX23500.pdf (sale of an option 0.017% from 2013-06-01) and https://zerodha.com/z-connect/?p=121 (0.017% before; options unchanged in 2013)"
+2016-06-01,opt,stt,sell,premium,0.0005,"https://zerodha.com/marketintel/bulletin/52953/revision-in-rate-of-stt-for-options-levy-of-krishi-kalyan-cess (0.017% to 0.05% from 2016-06-01, Finance Act 2016)"
 2023-04-01,opt,stt,sell,premium,0.000625,https://zerodha.com/marketintel/bulletin/347967/revision-in-transaction-charges-and-stt-from-1st-april-2023
 2024-10-01,opt,stt,sell,premium,0.001,https://zerodha.com/z-connect/business-updates/revision-in-exchange-transaction-charges-and-securities-transaction-tax-from-october-1-2024
 2026-04-01,opt,stt,sell,premium,0.0015,https://www.angelone.in/news/market-updates/stt-hike-on-f-o-trade-effective-today-april-1-check-revised-stt-on-nifty-50-lot (Union Budget 2026-27; premium on sold options)

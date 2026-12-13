@@ -32,3 +32,12 @@ def test_round_trip_uses_sell_date_stt():
     old = round_trip("2026-03-31", "2026-03-31", "fut")
     assert abs((straddle - old) - (0.0005 - 0.0002)) < 1e-12
     assert abs(straddle - (2e-5 + 0.0005 + 2 * 1.18 * (1.73e-5 + 1e-6))) < 1e-12
+
+
+def test_stt_history_2010_2016():
+    # NSE circular 1/2013: fut STT 0.017% -> 0.01% from 2013-06-01; options 0.017% -> 0.05%
+    # from 2016-06-01 (Finance Act 2016)
+    assert rate_in_force("2013-05-31", "fut", "stt", "sell") == 0.00017
+    assert rate_in_force("2013-06-01", "fut", "stt", "sell") == 0.0001
+    assert rate_in_force("2016-05-31", "opt", "stt", "sell") == 0.00017
+    assert rate_in_force("2016-06-01", "opt", "stt", "sell") == 0.0005
