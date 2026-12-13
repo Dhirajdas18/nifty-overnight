@@ -136,3 +136,11 @@ def test_participant_with_shifted_labels_is_skipped_not_misread():
     df = parse_participant(dt.date(2013, 8, 22), (FIX / "participant_20130822.csv").read_bytes())
     assert df is not None and df.empty
     assert parse_participant(dt.date(2013, 8, 22), b"<html>Access Denied</html>") is None
+
+
+def test_participant_without_header_row_uses_standard_columns():
+    from src.nse_parse import parse_participant
+
+    df = parse_participant(dt.date(2014, 2, 24), (FIX / "participant_20140224.csv").read_bytes())
+    row = df.set_index("client_type").loc["FII"]
+    assert row["fut_idx_long"] == 266471 and row["opt_idx_put_short"] == 190908

@@ -33,6 +33,14 @@ def url_participant(d):
     return f"https://nsearchives.nseindia.com/content/nsccl/fao_participant_oi_{d:%d%m%Y}.csv"
 
 
+_PART_HEADER = ["Future Index Long", "Future Index Short", "Future Stock Long",
+                "Future Stock Short",
+                "Option Index Call Long", "Option Index Put Long", "Option Index Call Short",
+                "Option Index Put Short", "Option Stock Call Long", "Option Stock Put Long",
+                "Option Stock Call Short", "Option Stock Put Short", "Total Long Contracts",
+                "Total Short Contracts"]
+
+
 def parse_participant(d, raw: bytes):
     lines = raw.decode("utf-8", "replace").splitlines()
     norm = [ln.lower().replace("_", " ") for ln in lines]
@@ -41,7 +49,12 @@ def parse_participant(d, raw: bytes):
     if head is None:
         if any("future index long" in ln for ln in norm):  # NSE file with labels shifted
             return pd.DataFrame(columns=["client_type", *PART_COLS])  # (2013-08-22): skip day
-        return None
+        first = next((i for i, ln in enumerate(norm) if ln.startswith("client,")), None)
+        if first is None or not any("participant wise" in ln for ln in norm[:first]):
+            return None
+        # header row missing (2014-02-24): rows keep the standard column order
+        lines = ["Client Type," + ",".join(_PART_HEADER)] + lines[first:]
+        head = 0
     df = pd.read_csv(io.StringIO("\n".join(lines[head:])))
     df.columns = (df.columns.str.strip().str.lower().str.replace("future", "fut")
                   .str.replace("option", "opt").str.replace("index", "idx")
