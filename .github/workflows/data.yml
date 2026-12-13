@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: "0 2 * * 6"
   workflow_dispatch:
+    inputs:
+      fo_reset:
+        description: "Delete fut_daily/opt_daily and their status file, then re-fetch fo from 2010"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -48,7 +53,7 @@ jobs:
               participant.parquet
               _status/participant.txt
           - ds: fo
-            args: --max-minutes 300
+            args: --max-minutes 300 ${{ inputs.fo_reset && '--reset' || '' }}
             paths: |
               fut_daily.parquet
               opt_daily.parquet
@@ -102,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: commit
+      group: data-commit
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4

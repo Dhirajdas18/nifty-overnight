@@ -42,7 +42,10 @@ def test_build_dataset_uses_calendar_next_row(tmp_path):
     assert pd.Timestamp("2024-03-09") not in nifty.index  # special session dropped
     t = days[0]
     assert np.isclose(nifty.loc[t, "target_gap"], np.log(101 / 100.5))
-    assert nifty.loc[days[4], "gap_days"] == 3  # Fri -> Mon
+    assert "gap_days" not in feature_columns(nifty)  # lives in the `calendar` feature set only
+    assert np.isnan(nifty.loc[days[4], "target_gap"])  # Fri -> Sat special: night dropped
+    assert np.isnan(nifty.loc[days[5], "overnight_gap"])  # Mon gap spans the Saturday session
+    assert nifty.loc[t, "target_date"] == days[1]
     sens = build_dataset("SENSEX", clean=tmp_path)
     assert list(sens.index) == list(nifty.index)
     assert np.isnan(sens.loc[days[1], "target_gap"])  # next day missing: NaN, not stretched

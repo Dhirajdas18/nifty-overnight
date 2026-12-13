@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from src.study_stocks import _returns, monthly_universe, run
+from src.evaluation import nw_mean_t
+from src.study_stocks import _pooled, _returns, monthly_universe, run
 
 
 def _cm(days, syms, turn=None):
@@ -54,5 +55,29 @@ def test_run_writes_report(tmp_path):
     cm = _cm(days, syms)
     cm["open"] = 100 * (1 + rng.normal(0, 0.005, len(cm)))
     cm.to_parquet(tmp_path / "cm_daily.parquet")
+    pd.DataFrame({"date": days, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                  "close": 1.0}).to_parquet(tmp_path / "index_daily.parquet")
     md = run(tmp_path, tmp_path / "res")
     assert "dev" in md and "holdout" in md and (tmp_path / "res" / "stocks.md").exists()
+
+
+def test_pooled_paired_night_minus_day():
+    # per-day cross-sectional means: night [0.01, 0.02, 0.04], day [0.00, 0.01, 0.01]
+    d = pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"])
+    m = pd.Timestamp("2024-01-01")
+    r = pd.DataFrame({"date": d.repeat(2), "symbol": ["A", "B"] * 3, "month": m,
+                      "night": [0.01, 0.01, 0.02, 0.02, 0.03, 0.05],
+                      "day": [0.0, 0.0, 0.01, 0.01, 0.0, 0.02]})
+    p = _pooled(r, pd.DataFrame({"month": [m, m], "symbol": ["A", "B"]})).loc["dev"]
+    assert np.isclose(p["night_minus_day_bp"], 500 / 3)  # mean of [0.01, 0.01, 0.03] in bp
+    assert np.isclose(p["night_minus_day_t"], nw_mean_t(pd.Series([0.01, 0.01, 0.03]))[1])
+
+
+def test_run_drops_stock_nights_after_special_session(tmp_path):
+    # Sat 2024-03-02 is a special session: Mon 03-04's night (from Sat close) is dropped
+    days = pd.to_datetime(["2024-03-01", "2024-03-02", "2024-03-04", "2024-03-05"])
+    pd.DataFrame({"date": days, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                  "close": 1.0}).to_parquet(tmp_path / "index_daily.parquet")
+    _cm(days, ["A"]).to_parquet(tmp_path / "cm_daily.parquet")
+    md = run(tmp_path, tmp_path / "res")
+    assert "dropped by the calendar rule" in md and ": 2 + 0 nights" in md

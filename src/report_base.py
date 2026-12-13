@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from .calendar import index_gaps, trading_days
 from .config import CLEAN
 from .diagnostics import run_diagnostics
 from .evaluation import split
@@ -22,15 +23,26 @@ def run(clean=CLEAN, out=Path("results")) -> str:
     lines = ["# Base model report (official data)", "",
              "Target: log(open t+1 / close t) on the official calendar, special sessions dropped. "
              "Dev = before 2025-01-01, holdout = from 2025-01-01. "
-             "Models fitted only on past rows.", ""]
+             "Split by the date the gap happens (target date). "
+             "Models fitted only on past rows. Forecast metrics only: the trading question "
+             "(costs, calendar-time Sharpe) is answered in futures.md.", ""]
+    gaps = index_gaps(trading_days(clean))
+    print(f"data gaps: {len(gaps)} sessions in fut/cm data with no index row")
+    lines += ["## Data gaps", "",
+              f"{len(gaps)} sessions present in fut_daily/cm_daily but missing from index_daily "
+              "(nights into them are dropped by every study)" + (":" if len(gaps) else "."), ""]
+    lines += [f"- {d.date()}" for d in gaps] + ([""] if len(gaps) else [])
     for name in ["NIFTY", "BANKNIFTY", "SENSEX"]:
         ds = build_dataset(name, clean)
         pred = walk_forward(ds)
         lines += [f"## {name}", ""]
-        for part, p in split(pred).items():
-            lines += [f"### {part} ({len(p)} days)", "", "Metrics", "",
-                      md_table(score_predictions(p)), ""]
-        for part, d in split(ds.dropna(subset=["target_gap"])).items():
+        for part, p in split(pred, ds["target_date"]).items():
+            sc = score_predictions(p)
+            if len(sc):  # the trading row lives in futures.md (dated costs, calendar time)
+                sc = sc[sc["model"] != "logistic_signal_strategy"].dropna(axis=1, how="all")
+            lines += [f"### {part} ({len(p)} days)", "", "Metrics", "", md_table(sc), ""]
+        known = ds.dropna(subset=["target_gap"])
+        for part, d in split(known, known["target_date"]).items():
             lines += [f"Diagnostics, {part}", "", md_table(run_diagnostics(d)), ""]
         lines += ["Latest forecast", "", md_table(latest_fit_forecast(ds)), ""]
     text = "\n".join(lines)

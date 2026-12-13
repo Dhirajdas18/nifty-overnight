@@ -7,7 +7,8 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: commit
+  # own group: a short frequent job must never share one with the long study or data runs
+  group: bars
   cancel-in-progress: false
 jobs:
   bars:

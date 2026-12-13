@@ -8,7 +8,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: commit
+  group: study
   cancel-in-progress: false
 jobs:
   study:
@@ -18,8 +18,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --no-dev
+      # exits non-zero if any study errored; the others' results are still committed
       - run: uv run python -m src.cli report all
       - name: Commit results
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -2,7 +2,7 @@
 import argparse
 import functools
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -31,7 +31,7 @@ from .nse_parse import (
 )
 from .nseix_parse import parse_gift, url_gift
 from .regimes import GIFT_START
-from .store import _atomic, fetch_days
+from .store import _atomic, fetch_days, today_ist
 
 REPORTS = {
     "base": report_base.run,
@@ -58,19 +58,35 @@ def _atomic_parquet(df, path):
     _atomic(path, lambda p: df.to_parquet(p, index=False))
 
 
-def _fetch_fo(start, end, minutes, clean):
-    idx = pd.read_parquet(clean / "index_daily.parquet")
-    close = idx[idx["index"] == "Nifty 50"].set_index("date")["close"]
-    opt_buf = []
+FO_FILES = ("fut_daily.parquet", "opt_daily.parquet", "_status/fut_daily.txt")
+
+
+def reset_fo(clean):
+    """Delete fut_daily, opt_daily and their status file. A marker written first makes this
+    all-or-nothing: if a run dies midway, the next fo fetch finishes the reset before fetching,
+    so a status file never outlives its data and old rows never mix with re-fetched ones."""
+    marker = clean / "_status" / "fut_daily.reset"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    for f in FO_FILES:
+        (clean / f).unlink(missing_ok=True)
+    marker.unlink()
+
+
+def _fetch_fo(start, end, minutes, clean, reset=False):
+    if reset or (clean / "_status" / "fut_daily.reset").exists():
+        reset_fo(clean)
+    opt_buf, fallbacks = [], [0]
 
     def parse(d, raw):
-        ts = pd.Timestamp(d)
-        if ts not in close.index:
-            raise FetchError(url_fo(d), f"no Nifty 50 close for {d}: fetch index first")
-        res = parse_fo(d, raw, float(close[ts]))
+        try:
+            res = parse_fo(d, raw)
+        except ValueError as e:
+            raise FetchError(url_fo(d), str(e)) from e
         if res is None:
             return None
         fut, opt = res
+        fallbacks[0] += fut.attrs["close_fallbacks"]
         opt_buf.append(opt)
         return fut.drop(columns="date")
 
@@ -83,7 +99,9 @@ def _fetch_fo(start, end, minutes, clean):
         _atomic_parquet(df, path)
         opt_buf.clear()  # only after the write succeeded
 
-    fetch_days("fut_daily", url_fo, parse, start, end, minutes, clean=clean, before_save=flush)
+    print("fo", fetch_days("fut_daily", url_fo, parse, start, end, minutes, clean=clean,
+                           before_save=flush),
+          f"futures close from ClsPric (no settlement price): {fallbacks[0]} rows")
 
 
 def _fetch_gift(start, end, minutes, clean):
@@ -99,9 +117,9 @@ def _fetch_gift(start, end, minutes, clean):
         _atomic_parquet(g.reset_index(drop=True), clean / "gift_daily.parquet")
 
 
-def fetch(dataset, start, minutes, clean=CLEAN, end=None):
+def fetch(dataset, start, minutes, clean=CLEAN, end=None, reset=False):
     clean = Path(clean)
-    end = end or date.today()
+    end = end or today_ist() - timedelta(days=1)  # never today: its files may not exist yet
     start = start or NSE_START
     minutes = 300 if minutes is None else minutes
     if dataset == "yahoo":
@@ -109,7 +127,7 @@ def fetch(dataset, start, minutes, clean=CLEAN, end=None):
     elif dataset == "bars":
         print(f"nifty_5m: +{yahoo.update_5m(clean)} rows")
     elif dataset == "fo":
-        _fetch_fo(start, end, minutes, clean)
+        _fetch_fo(start, end, minutes, clean, reset)
     elif dataset == "gift":
         _fetch_gift(start, end, minutes, clean)
     else:
@@ -121,7 +139,10 @@ def fetch(dataset, start, minutes, clean=CLEAN, end=None):
         print(dataset, fetch_days(name, url, _nodate(parse), start, end, minutes, clean=clean))
 
 
-def report(name, clean=CLEAN, out=RESULTS):
+def report(name, clean=CLEAN, out=RESULTS) -> list[str]:
+    """Run one study or all. A study that raises gets "error: <msg>" in its .md and the rest
+    still run; returns the names that failed."""
+    failed = []
     for n in (REPORTS if name == "all" else [name]):
         try:
             REPORTS[n](clean, out)
@@ -135,7 +156,17 @@ def report(name, clean=CLEAN, out=RESULTS):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(msg)
+        except Exception as e:
+            if name != "all":
+                raise
+            failed.append(n)
+            target = Path(out) / f"{n}.md"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(f"error: {type(e).__name__}: {e}\n")
+            print(f"{n} error: {e!r}")
+            continue
         print("wrote", Path(out) / f"{n}.md")
+    return failed
 
 
 def build_parser():
@@ -145,6 +176,8 @@ def build_parser():
     f.add_argument("dataset", choices=FETCH_CHOICES)
     f.add_argument("--start", type=date.fromisoformat)
     f.add_argument("--max-minutes", type=float)
+    f.add_argument("--reset", action="store_true",
+                   help="fo only: delete fut_daily, opt_daily and their status file, then fetch")
     r = sub.add_parser("report")
     r.add_argument("name", choices=[*REPORTS, "all"])
     return p
@@ -156,15 +189,17 @@ def parse(argv=None):
     if a.cmd == "fetch" and a.dataset in ("yahoo", "bars") and (
             a.start is not None or a.max_minutes is not None):
         p.error(f"--start/--max-minutes do not apply to {a.dataset}")
+    if a.cmd == "fetch" and a.reset and a.dataset != "fo":
+        p.error("--reset applies only to fo")
     return a
 
 
 def main(argv=None):
     a = parse(argv)
     if a.cmd == "fetch":
-        fetch(a.dataset, a.start, a.max_minutes)
-    else:
-        report(a.name)
+        fetch(a.dataset, a.start, a.max_minutes, reset=a.reset)
+    elif report(a.name):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

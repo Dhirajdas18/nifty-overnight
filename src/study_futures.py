@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .calendar import trading_days
+from .calendar import nights, trading_days
 from .config import CLEAN, LONG_P, RESULTS, SHORT_P, SLIPPAGE
 from .costs import round_trip, schedule
 from .evaluation import annual_stats, deflated_sharpe, nw_mean_t, paired, sharpe_diff, split
@@ -17,11 +17,13 @@ SYMBOLS = ("NIFTY", "BANKNIFTY")
 
 
 def night_returns(fut: pd.DataFrame, calendar: pd.DataFrame, symbol: str) -> pd.DataFrame:
-    """Per session t (special sessions skipped): nearest contract with expiry > t that trades
-    on t and on the next session with exit open > 0. Return = exit open / entry - 1."""
+    """Per valid night t -> next session (calendar.nights: no special session at either end,
+    index row on the next session): nearest contract with expiry > t that trades on t and on
+    the next session with exit open > 0. Return = exit open / entry - 1.
+    Nights dropped by the calendar rule are counted in .attrs."""
     f = fut[fut.symbol == symbol]
-    dates = calendar.index[~calendar["special"].to_numpy()]
-    nxt = pd.Series(dates, index=dates).shift(-1)
+    valid = nights(calendar)
+    nxt = valid["next_date"]
     by_date = {d: g.set_index("expiry") for d, g in f.groupby("date")}
     rows = []
     for t, n in nxt.dropna().items():
@@ -37,8 +39,10 @@ def night_returns(fut: pd.DataFrame, calendar: pd.DataFrame, symbol: str) -> pd.
         rows.append({"date": t, "expiry": e, "entry_close": c, "entry_last": last,
                      "exit_open": o, "r_close": o / c - 1,
                      "r_last": o / last - 1 if last > 0 else np.nan, "next_date": n})
-    return pd.DataFrame(rows, columns=["date", "expiry", "entry_close", "entry_last",
-                                       "exit_open", "r_close", "r_last", "next_date"])
+    out = pd.DataFrame(rows, columns=["date", "expiry", "entry_close", "entry_last",
+                                      "exit_open", "r_close", "r_last", "next_date"])
+    out.attrs = dict(valid.attrs)
+    return out
 
 
 def trade_cost(night: pd.DataFrame, direction=1) -> pd.Series:
@@ -77,8 +81,16 @@ def _table(variants: dict[str, pd.Series], parts=True) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index(["part", "variant"])
 
 
-def _symbol(sym, fut, cal, clean, md, csvs):
-    nr = night_returns(fut, cal, sym).set_index("date", drop=False)
+SIG = "signal-timed net (P>=0.55 long / <=0.45 short)"
+DIAG = ("DIAGNOSTIC, not tradable before 2026-12-07: the signal uses the 15:30 index close, "
+        "while the entry is the 15:00-15:30 futures settlement or last trade; futures trade "
+        "after the close print only from 2026-12-07. Excluded from every headline and verdict.")
+
+
+def _symbol(sym, fut, cal, clean, md, csvs, trials):
+    nr = night_returns(fut, cal, sym)
+    drops = nr.attrs
+    nr = nr.set_index("date", drop=False)
     cost = trade_cost(nr)
     cost_s = trade_cost(nr, -1)
     nr = nr.drop(columns=["date"])
@@ -91,9 +103,10 @@ def _symbol(sym, fut, cal, clean, md, csvs):
     v = {"long gross (entry close)": long_c, "long net (entry close)": long_c - cost,
          "long gross (entry last, >=UDIFF)": long_l[long_l.index >= UDIFF_START],
          "long net (entry last, >=UDIFF)": (long_l - cost)[long_l.index >= UDIFF_START]}
+    trials[f"{sym} always-long"] = by_target(long_c - cost)
     ds = build_dataset(sym, clean)
     gap = np.expm1(ds["target_gap"]).reindex(nr.index)
-    sig_note = ""
+    sig_net, sig_note = None, ""
     try:
         wf = walk_forward(ds)
         p = wf["prob_logistic"].reindex(nr.index)
@@ -101,11 +114,13 @@ def _symbol(sym, fut, cal, clean, md, csvs):
         s[p.isna()] = np.nan
         c = np.where(s > 0, cost, np.where(s < 0, cost_s, 0))
         sig_net = (s * nr.r_close - c).where(s.notna())
-        v["signal-timed net (P>=0.55 long / <=0.45 short)"] = sig_net
+        trials[f"{sym} signal-timed (diagnostic)"] = by_target(sig_net)
     except ValueError as e:
-        s, sig_net, sig_note = None, None, f"Signal variant skipped: {e}"
+        sig_note = f"Signal variant skipped: {e}"
     tbl = _table({k: by_target(x) for k, x in v.items()})
     md += [f"## {sym}", "", f"Nights: {len(nr)}, {nr.index[0].date()} to {nr.index[-1].date()}. "
+           f"Dropped by the calendar rule: {drops['special']} next to a special session, "
+           f"{drops['index_gap']} with no index row on the next session. "
            f"Costs: dated statutory + {SLIPPAGE['fut']*1e4:.0f} bp slippage per side.", "",
            _md(tbl), ""]
     csvs.append(tbl.reset_index().assign(symbol=sym))
@@ -115,21 +130,16 @@ def _symbol(sym, fut, cal, clean, md, csvs):
     md += ["Futures night return minus index gap, same days, gross (bp/night, paired NW t):", "",
            _md(pd.DataFrame({p: {"mean_diff_bp": x["mean_diff"] * 1e4, "NW_t": x["t"], "n": x["n"]}
                              for p, x in pr.items()}).T.rename_axis("part")), ""]
-    # signal vs always long
-    n_trials = len(v)
     if sig_net is not None:
+        dtbl = _table({SIG: by_target(sig_net)})
+        csvs.append(dtbl.reset_index().assign(symbol=sym, diagnostic=True))
         pair = by_target(
             pd.concat([sig_net.rename("sig"), (long_c - cost).rename("long")], axis=1).dropna())
-        sv = {p: {**{k: x for k, x in paired(d.sig, d.long).items()},
-                  "JKM_z": sharpe_diff(d.sig, d.long)["z"]} for p, d in split(pair).items()
-              if len(d) > 30}
-        srs = [x.dropna().mean() / x.dropna().std(ddof=1)
-               for x in v.values() if len(x.dropna()) > 30]
-        sr_var = float(np.var(srs, ddof=1)) if len(srs) > 1 else 1e-6
-        dsr = deflated_sharpe(sig_net.dropna(), n_trials, max(sr_var, 1e-12))
-        md += ["Signal-timed minus always-long (net), paired:", "",
-               _md(pd.DataFrame(sv).T.rename_axis("part")), "",
-               f"Deflated Sharpe probability of signal-timed (n_trials={n_trials}): {dsr:.3f}", ""]
+        sv = {p: {**paired(d.sig, d.long), "JKM_z": sharpe_diff(d.sig, d.long)["z"]}
+              for p, d in split(pair).items() if len(d) > 30}
+        md += [f"### Signal-timed variant: {DIAG}", "", _md(dtbl), "",
+               "Signal-timed minus always-long (net), paired (diagnostic):", "",
+               _md(pd.DataFrame(sv).T.rename_axis("part")), ""]
     elif sig_note:
         md += [sig_note, ""]
     # by year, by regime (long net, entry close)
@@ -144,6 +154,19 @@ def _symbol(sym, fut, cal, clean, md, csvs):
     md += ["Long net by regime:", "", _md(rg), ""]
 
 
+def deflated_table(trials: dict[str, pd.Series]) -> tuple[pd.DataFrame, int]:
+    """Deflated Sharpe of each strategy on its dev nights (split by target date) only.
+    n_trials = number of distinct strategies; sr_var = variance of their dev Sharpe ratios."""
+    dev = {k: split(r.dropna().to_frame("r"))["dev"]["r"] for k, r in trials.items()}
+    dev = {k: r for k, r in dev.items() if len(r) > 30}
+    srs = [r.mean() / r.std(ddof=1) for r in dev.values()]
+    sr_var = float(np.var(srs, ddof=1)) if len(srs) > 1 else 0.0
+    rows = {k: {"n_dev": len(r), "sharpe_per_night": s,
+                "deflated_sharpe_prob": deflated_sharpe(r, len(dev), sr_var)}
+            for (k, r), s in zip(dev.items(), srs, strict=True)}
+    return pd.DataFrame(rows).T.rename_axis("strategy"), len(dev)
+
+
 def run(clean=CLEAN, out=RESULTS) -> str:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -152,12 +175,21 @@ def run(clean=CLEAN, out=RESULTS) -> str:
     md = ["# Overnight drift via index futures", "",
           "Buy nearest contract (expiry strictly after t) at close t, sell at next session open.",
           "Futures close = settlement (last-half-hour VWAP); `last` exists from 2024-07-08.",
-          f"Dev < 2025-01-01, holdout >= 2025-01-01. Signal thresholds {LONG_P}/{SHORT_P} fixed.",
-          ""]
-    csvs = []
+          "Nights next to a special session (weekend or Muhurat) or into a session with no "
+          "index row are dropped.",
+          f"Dev < 2025-01-01, holdout >= 2025-01-01, by the date the return happens. "
+          f"Signal thresholds {LONG_P}/{SHORT_P} fixed.", ""]
+    csvs, trials = [], {}
     for sym in SYMBOLS:
         if (fut.symbol == sym).any():
-            _symbol(sym, fut, cal, clean, md, csvs)
+            _symbol(sym, fut, cal, clean, md, csvs, trials)
+    dt, k = deflated_table(trials)
+    if k:
+        md += ["## Deflated Sharpe, dev only", "",
+               f"n_trials = {k}: the distinct strategies tested here ({', '.join(dt.index)}); "
+               "gross/net and entry-close/entry-last versions of one rule count once. Net, entry "
+               "close. The signal-timed rows are diagnostic (not tradable before 2026-12-07).", "",
+               _md(dt), ""]
     pd.concat(csvs).to_csv(out / "futures.csv", index=False)
     text = "\n".join(md)
     (out / "futures.md").write_text(text)

@@ -3,7 +3,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .evaluation import nw_mean_t, split
+from .calendar import nights, trading_days
+from .evaluation import nw_mean_t, paired, split
 
 TOP_N = 50
 MIN_OBS = 200
@@ -34,6 +35,8 @@ def _returns(cm: pd.DataFrame) -> pd.DataFrame:
 
 
 def _pooled(r: pd.DataFrame, uni: pd.DataFrame) -> pd.DataFrame:
+    """Per day: equal-weight cross-sectional mean of night and day returns. night_minus_day =
+    paired test: Newey-West t on the per-day difference of those two cross-sectional means."""
     r = r.merge(uni, on=["month", "symbol"])
     daily = r.groupby("date")[["night", "day"]].mean()
     out = {}
@@ -42,6 +45,9 @@ def _pooled(r: pd.DataFrame, uni: pd.DataFrame) -> pd.DataFrame:
         for c in ("night", "day"):
             m, t = nw_mean_t(part[c]) if len(part) > 2 else (np.nan, np.nan)
             row[f"{c}_bp"], row[f"{c}_t"] = m * 1e4, t
+        p = paired(part["night"], part["day"]) if len(part) > 2 else {"mean_diff": np.nan,
+                                                                      "t": np.nan}
+        row["night_minus_day_bp"], row["night_minus_day_t"] = p["mean_diff"] * 1e4, p["t"]
         out[name] = row
     return pd.DataFrame(out).T
 
@@ -80,14 +86,20 @@ def run(clean: Path, out: Path) -> str:
     clean, out = Path(clean), Path(out)
     cm = pd.read_parquet(clean / "cm_daily.parquet")
     uni = monthly_universe(cm)
-    r = _returns(cm)
+    ok = nights(trading_days(clean))
+    # night = open(d) / prev_close - 1 is kept only when the night into d is valid
+    r = _returns(cm[cm["date"].isin(ok["next_date"])])
     pooled = _pooled(r, uni)
     sort = _sort(r, uni)
     lines = [
         "# Stocks: night vs day cross-section",
         "",
         "Descriptive, no costs. Night = open / prev_close - 1 (prev_close adjusted by NSE); "
-        "day = close / open - 1. Universe: top 50 by prior-month median turnover.",
+        "day = close / open - 1. Universe: top 50 by prior-month median turnover. "
+        f"Stock-days dropped by the calendar rule (night next to a special session or into a "
+        f"session with no index row): {ok.attrs['special']} + {ok.attrs['index_gap']} nights. "
+        "night_minus_day: paired Newey-West t on the per-day difference of the cross-sectional "
+        "mean night and day returns.",
         "",
         "## Pooled equal-weight daily mean (bp), Newey-West t",
         "",

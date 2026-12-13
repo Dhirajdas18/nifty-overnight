@@ -3,13 +3,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .calendar import trading_days
+from .calendar import nights, trading_days
 from .config import CLEAN, HOLDOUT_START, RESULTS, SLIPPAGE
 from .costs import rate_in_force
 from .evaluation import nw_mean_t
 from .regimes import regime_label
 
-COLS = ["date", "expiry", "strike", "entry", "exit", "r_gross", "r_net"]
+COLS = ["date", "next_date", "expiry", "strike", "entry", "exit", "r_gross", "r_net"]
 
 
 def _leg(date, side: str) -> float:
@@ -26,12 +26,11 @@ def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.Da
     to another strike if the ATM one is stale next day: the night is dropped).
     Costs per leg on its own premium: sell-leg statutory rate (entry date) x entry premium
     + buy-leg rate (exit date) x exit premium + SLIPPAGE["opt"] * slip_mult on each premium.
-    Brokerage excluded. Returns are P&L / Nifty close. Dropped-night counts in .attrs."""
+    Brokerage excluded. Returns are P&L / Nifty close. Dropped-night counts in .attrs:
+    special / index_gap (calendar.nights rule), out_of_band (the ATM strike lies outside the
+    strikes stored for that expiry on the exit day) and stale (inside the band, no usable exit)."""
     spot = index_daily[index_daily["index"] == "Nifty 50"].set_index("date")["close"]
-    cal = calendar[calendar["next_date"].notna()]
-    ok = ~cal["special"] & ~cal["next_date"].map(calendar["special"]).fillna(True).astype(bool)
-    n_special = int((~ok).sum())
-    cal = cal[ok]
+    cal = nights(calendar)
     o = opt.merge(cal[["next_date"]], left_on="date", right_index=True)
     o = o[(o["expiry"] >= o["next_date"]) & (o["contracts"] > 0) & (o["close"] > 0)]
     o = o[o["expiry"] == o.groupby("date")["expiry"].transform("min")]
@@ -48,6 +47,12 @@ def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.Da
     ex = ex.reindex(columns=["CE", "PE"]).dropna()
     ex = (ex["CE"] + ex["PE"]).rename("exit").reset_index().rename(columns={"date": "next_date"})
     n = atm.merge(ex, on=["next_date", "expiry", "strike"])
+    lost = atm[~atm.set_index(["next_date", "expiry", "strike"]).index.isin(
+        n.set_index(["next_date", "expiry", "strike"]).index)]
+    rng = opt.groupby(["date", "expiry"])["strike"].agg(["min", "max"])
+    r = rng.reindex(pd.MultiIndex.from_arrays([lost["next_date"], lost["expiry"]]))
+    oob = int(((lost["strike"].to_numpy() < r["min"].to_numpy())
+               | (lost["strike"].to_numpy() > r["max"].to_numpy())).sum())
     n["r_gross"] = (n["entry"] - n["exit"]) / n["spot"]
     sell = np.array([_leg(d, "sell") for d in n["date"]])
     buy = np.array([_leg(d, "buy") for d in n["next_date"]])
@@ -55,7 +60,7 @@ def straddle_nights(opt, index_daily, calendar, slip_mult: float = 1.0) -> pd.Da
     cost = (sell + slip) * n["entry"] + (buy + slip) * n["exit"]
     n["r_net"] = n["r_gross"] - cost / n["spot"]
     n = n.sort_values("date")[COLS].reset_index(drop=True)
-    n.attrs = {"special": n_special, "stale": len(atm) - len(n)}
+    n.attrs = {**cal.attrs, "out_of_band": oob, "stale": len(lost) - oob}
     return n
 
 
@@ -81,15 +86,19 @@ def run(clean=CLEAN, out=RESULTS) -> str:
     nights = straddle_nights(opt, idx, cal)
     out.mkdir(parents=True, exist_ok=True)
     nights.to_csv(out / "options.csv", index=False)
-    s = nights.set_index("date")
-    dropped = (f"Dropped: {nights.attrs['special']} nights by special-session exclusion, "
-               f"{nights.attrs['stale']} by the stale-exit filter (no ATM strike with both "
-               "legs contracts>0 and open>0 next session).")
+    s = nights.set_index("next_date")  # dev/holdout, year, regime: by the exit (target) date
+    a = nights.attrs
+    dropped = (f"Dropped: {a['special']} nights next to a special session (weekend or "
+               f"Muhurat), {a['index_gap']} into a session with no index row, "
+               f"{a['out_of_band']} because the ATM strike was outside the strikes stored on the "
+               f"exit day (+-10% band), {a['stale']} by the stale-exit filter (no ATM strike "
+               "with both legs contracts>0 and open>0 next session).")
     L = ["# Overnight short ATM straddle, NIFTY", "",
          "Unhedged, before brokerage. Sell at close (t), buy back at next session open. "
          "Return = P&L / Nifty close. Net = gross minus per-leg costs: sell leg (entry date "
          "statutory rate + 0.5% slippage) x entry premium, buy leg (exit date statutory rate "
-         "+ 0.5% slippage) x exit premium. Special sessions excluded.", dropped, ""]
+         "+ 0.5% slippage) x exit premium. Dev < 2025-01-01, holdout >= 2025-01-01 by exit date.",
+         dropped, ""]
     for nm, col in (("gross", "r_gross"), ("net", "r_net")):
         L += [f"## All nights ({nm})", ""]
         L += _table([("all", s.index == s.index)], s[col])
@@ -103,10 +112,10 @@ def run(clean=CLEAN, out=RESULTS) -> str:
     L += _table([(g, reg == g) for g in sorted(set(reg))], s["r_net"])
     L += ["## Net slippage sensitivity (x0, x1, x2)", ""]
     for k in (0, 1, 2):
-        r = straddle_nights(opt, idx, cal, k).set_index("date")["r_net"]
+        r = straddle_nights(opt, idx, cal, k).set_index("next_date")["r_net"]
         L += [f"- x{k}: mean {r.mean() * 1e4:.2f} bp, NW t {nw_mean_t(r)[1]:.2f}" if len(r) > 2
               else f"- x{k}: too few nights"]
-    L += ["", "## 5 worst nights (net)", "", "| date | net bp |", "|---|---|"]
+    L += ["", "## 5 worst nights (net)", "", "| exit date | net bp |", "|---|---|"]
     L += [f"| {d.date()} | {v * 1e4:.1f} |" for d, v in s["r_net"].nsmallest(5).items()]
     text = "\n".join(L) + "\n"
     (out / "options.md").write_text(text)

@@ -47,3 +47,26 @@ def test_split():
     df = pd.DataFrame({"x": 1}, index=pd.to_datetime(["2024-12-31", "2025-01-01"]))
     s = split(df)
     assert len(s["dev"]) == 1 and len(s["holdout"]) == 1
+
+
+def test_split_by_target_date():
+    import pandas as pd
+
+    from src.evaluation import split
+    df = pd.DataFrame({"r": [1, 2, 3]}, index=pd.to_datetime(["2024-12-30", "2024-12-31",
+                                                                "2025-01-02"]))
+    tgt = pd.Series(pd.to_datetime(["2024-12-31", "2025-01-01", None]), index=df.index)
+    s = split(df, tgt)
+    assert s["dev"].r.tolist() == [1] and s["holdout"].r.tolist() == [2]  # NaT in neither
+
+
+def test_deflated_sharpe_single_trial_is_psr_vs_zero():
+    import numpy as np
+    import pandas as pd
+    from scipy import stats
+
+    from src.evaluation import deflated_sharpe
+    r = pd.Series([0.01, -0.005, 0.02, 0.0, 0.015, -0.01])
+    sr = r.mean() / r.std(ddof=1)
+    den = np.sqrt(1 - stats.skew(r) * sr + (stats.kurtosis(r, fisher=False) - 1) / 4 * sr**2)
+    assert deflated_sharpe(r, 1, 0.0) == stats.norm.cdf(sr * np.sqrt(5) / den)

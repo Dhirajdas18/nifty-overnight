@@ -1,14 +1,14 @@
 import numpy as np
 import pandas as pd
 
-from src.calendar import trading_days
+from src.calendar import calendar_frame, trading_days
 from src.costs import round_trip
-from src.study_futures import night_returns, run, trade_cost
+from src.evaluation import deflated_sharpe
+from src.study_futures import SIG, deflated_table, night_returns, run, trade_cost
 
 
 def _cal(dates):
-    ix = pd.DatetimeIndex(dates, name="date")
-    return pd.DataFrame({"special": [False] * len(dates)}, index=ix)
+    return calendar_frame(dates)
 
 
 def _fut(rows):
@@ -90,3 +90,29 @@ def test_run_smoke(tmp_path):
     assert len(trading_days(c)) == 900
     md = run(c, tmp_path / "res")
     assert "long net (entry close)" in md and (tmp_path / "res" / "futures.csv").exists()
+
+
+def test_signal_variant_is_diagnostic_only(tmp_path):
+    c = write_clean(tmp_path)
+    md = run(c, tmp_path / "res")
+    head = md.split("Futures night return minus index gap")[0]
+    assert SIG not in head  # not in the headline table
+    assert "DIAGNOSTIC, not tradable before 2026-12-07" in md
+    assert "n_trials = 2: the distinct strategies tested here (NIFTY always-long, NIFTY " \
+           "signal-timed (diagnostic))" in md
+
+
+def test_deflated_sharpe_uses_dev_only():
+    rng = np.random.default_rng(1)
+    ix = pd.bdate_range("2023-01-02", "2025-06-30")
+    a = pd.Series(rng.normal(2e-4, 1e-2, len(ix)), index=ix)
+    b = pd.Series(rng.normal(0, 1e-2, len(ix)), index=ix)
+    t1, k = deflated_table({"a": a, "b": b})
+    a2 = a.copy()
+    a2[a2.index >= "2025-01-01"] += 0.05  # holdout must not move it
+    t2, _ = deflated_table({"a": a2, "b": b})
+    assert k == 2 and t1.equals(t2)
+    dev = ix < "2025-01-01"
+    srs = [a[dev].mean() / a[dev].std(ddof=1), b[dev].mean() / b[dev].std(ddof=1)]
+    want = deflated_sharpe(a[dev], 2, float(np.var(srs, ddof=1)))
+    assert t1.loc["a", "deflated_sharpe_prob"] == want and t1.loc["a", "n_dev"] == dev.sum()

@@ -43,7 +43,8 @@ def deflated_sharpe(r: pd.Series, n_trials: int, sr_var: float) -> float:
     sr = r.mean() / r.std(ddof=1)
     g = np.euler_gamma
     z = stats.norm.ppf
-    sr0 = np.sqrt(sr_var) * ((1 - g) * z(1 - 1 / n_trials) + g * z(1 - 1 / (n_trials * np.e)))
+    sr0 = 0.0 if n_trials <= 1 else np.sqrt(sr_var) * (
+        (1 - g) * z(1 - 1 / n_trials) + g * z(1 - 1 / (n_trials * np.e)))
     skew, kurt = stats.skew(r), stats.kurtosis(r, fisher=False)
     denom = np.sqrt(1 - skew * sr + (kurt - 1) / 4 * sr**2)
     return float(stats.norm.cdf((sr - sr0) * np.sqrt(n - 1) / denom))
@@ -71,5 +72,8 @@ def pinball(y, q, tau: float) -> float:
     return float(np.mean(np.maximum(tau * d, (tau - 1) * d)))
 
 
-def split(df: pd.DataFrame) -> dict:
-    return {"dev": df[df.index < HOLDOUT_START], "holdout": df[df.index >= HOLDOUT_START]}
+def split(df: pd.DataFrame, target_dates: pd.Series | None = None) -> dict:
+    """Dev/holdout by index date, or by target_dates (aligned to df.index) when given: the date
+    the predicted return happens. Rows with no target date fall in neither part."""
+    d = pd.DatetimeIndex(df.index if target_dates is None else target_dates.reindex(df.index))
+    return {"dev": df[d < HOLDOUT_START], "holdout": df[d >= HOLDOUT_START]}

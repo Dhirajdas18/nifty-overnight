@@ -67,9 +67,9 @@ def synthetic_clean(tmp_path):
 def test_report_all_on_fixture_clean_dir(tmp_path):
     c = synthetic_clean(tmp_path)
     out = tmp_path / "res"
-    cli.report("all", c, out)
+    assert cli.report("all", c, out) == []
     for n in cli.REPORTS:
-        assert (out / f"{n}.md").exists(), n
+        assert not (out / f"{n}.md").read_text().startswith(("error", "skipped")), n
 
 
 def test_url_wiring_and_arg_parsing(monkeypatch):
@@ -128,10 +128,10 @@ def test_fo_crash_never_leaves_ok_day_without_option_rows(tmp_path, monkeypatch)
 
     real = cli.parse_fo
 
-    def flaky(d, raw, close):
+    def flaky(d, raw):
         if len(calls) == 4:  # crash on the 4th day, after earlier days were parsed
             raise RuntimeError("boom")
-        out = real(d, raw, close)
+        out = real(d, raw)
         return out[0].assign(date=pd.Timestamp(d)), out[1].assign(date=pd.Timestamp(d))
 
     monkeypatch.setattr(store.http, "get", fake_get)
@@ -184,10 +184,14 @@ def test_data_workflow_commands_parse(tmp_path):
                     continue
                 for k, v in combo.items():
                     run = run.replace("${{ matrix.%s }}" % k, str(v))
-                assert "${{" not in run, run
-                argv = shlex.split(run.split("src.cli", 1)[1])
-                seen.append(cli.parse(argv).dataset)
-    assert sorted(seen) == sorted(["index", "participant", "fo", "cm", "gift", "yahoo"])
+                reset = "${{ inputs.fo_reset && '--reset' || '' }}"
+                for flag in ({"", "--reset"} if reset in run else {""}):
+                    r = run.replace(reset, flag)
+                    assert "${{" not in r, r
+                    a = cli.parse(shlex.split(r.split("src.cli", 1)[1]))
+                    seen.append(a.dataset + (" reset" if a.reset else ""))
+    assert sorted(seen) == sorted(["index", "participant", "fo", "fo reset", "cm", "gift",
+                                   "yahoo"])
 
 
 def test_report_skip_keeps_existing_result(tmp_path, capsys):
@@ -197,3 +201,93 @@ def test_report_skip_keeps_existing_result(tmp_path, capsys):
     cli.report("futures", tmp_path, out)
     assert (out / "futures.md").read_text() == "real result\n"
     assert "skipped" in capsys.readouterr().out
+
+
+def test_fo_fetch_needs_no_index_table(tmp_path, monkeypatch):
+    from datetime import date
+
+    from src import store
+    from tests.conftest import FIX
+
+    monkeypatch.setattr(store.http, "get",
+                        lambda url, session=None: (FIX / "fo_new_20261211.zip").read_bytes())
+    c = tmp_path / "clean"
+    d = date(2026, 12, 11)
+    cli.fetch("fo", d, 1, clean=c, end=d)  # no index_daily.parquet anywhere
+    assert len(pd.read_parquet(c / "opt_daily.parquet"))
+
+
+def test_fetch_defaults_to_yesterday_ist(tmp_path, monkeypatch):
+    from datetime import date
+
+    seen = {}
+    monkeypatch.setattr(cli, "today_ist", lambda: date(2026, 12, 15))
+    monkeypatch.setattr(cli, "fetch_days", lambda *a, **k: seen.setdefault("end", a[4]) and {})
+    cli.fetch("index", date(2026, 12, 1), 1, clean=tmp_path)
+    assert seen["end"] == date(2026, 12, 14)
+
+
+def test_fo_reset_deletes_tables_and_finishes_interrupted_reset(tmp_path):
+    from datetime import date
+
+    c = tmp_path / "clean"
+    (c / "_status").mkdir(parents=True)
+    keep = c / "index_daily.parquet"
+    for f in (*cli.FO_FILES, "index_daily.parquet"):
+        (c / f).write_text("x")
+    cli.fetch("fo", date(2026, 12, 2), 1, clean=c, end=date(2026, 12, 1), reset=True)
+    assert not any((c / f).exists() for f in cli.FO_FILES) and keep.exists()
+    # a reset that died after its marker: the next plain fo fetch completes it first
+    for f in cli.FO_FILES:
+        (c / f).write_text("x")
+    (c / "_status" / "fut_daily.reset").touch()
+    cli.fetch("fo", date(2026, 12, 2), 1, clean=c, end=date(2026, 12, 1))
+    assert not any((c / f).exists() for f in cli.FO_FILES)
+    assert not (c / "_status" / "fut_daily.reset").exists()
+    with pytest.raises(SystemExit):
+        cli.main(["fetch", "cm", "--reset"])
+
+
+def test_report_all_continues_past_a_failing_study(tmp_path, monkeypatch):
+    def boom(clean, out):
+        raise ValueError("Not enough observations")
+
+    def ok(clean, out):
+        (out / "ok.md").write_text("fine\n")
+
+    out = tmp_path / "res"
+    out.mkdir()
+    monkeypatch.setattr(cli, "REPORTS", {"bad": boom, "ok": ok})
+    assert cli.report("all", tmp_path, out) == ["bad"]
+    assert (out / "bad.md").read_text() == "error: ValueError: Not enough observations\n"
+    assert (out / "ok.md").read_text() == "fine\n"
+    monkeypatch.setattr(cli, "RESULTS", out)
+    monkeypatch.setattr(cli, "report", lambda name: cli.REPORTS and ["bad"])
+    with pytest.raises(SystemExit) as e:
+        cli.main(["report", "all"])
+    assert e.value.code == 1
+
+
+def test_workflow_concurrency_groups_are_not_shared():
+    from pathlib import Path
+
+    import yaml
+
+    groups = []
+    for p in sorted((Path(__file__).parents[1] / ".github/workflows").glob("*.yml")):
+        wf = yaml.safe_load(p.read_text())
+        for owner in [wf, *wf["jobs"].values()]:
+            if "concurrency" in owner:
+                groups.append(owner["concurrency"]["group"])
+    assert sorted(groups) == ["bars", "data-commit", "data-run", "study"]
+
+
+def test_base_report_has_data_gaps_and_no_strategy_row(tmp_path):
+    c = synthetic_clean(tmp_path)
+    cm = pd.read_parquet(c / "cm_daily.parquet")
+    extra = cm[cm.date == cm.date.max()].assign(date=pd.Timestamp("2026-07-01"))
+    pd.concat([cm, extra]).to_parquet(c / "cm_daily.parquet")  # cm day with no index row
+    from src import report_base
+    md = report_base.run(c, tmp_path / "res")
+    assert "## Data gaps" in md and "- 2026-07-01" in md
+    assert "logistic_signal_strategy" not in md and "net_sharpe_annualized" not in md

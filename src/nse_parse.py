@@ -51,7 +51,7 @@ def parse_participant(d, raw: bytes):
 
 
 FO_SYMBOLS = {"NIFTY", "BANKNIFTY"}
-OPT_BAND = 0.05      # keep strikes within +-5% of the day's Nifty 50 close
+OPT_BAND = 0.10      # keep strikes within +-10% of the file's own Nifty underlying
 OPT_EXPIRIES = 2
 CM_TOP_N = 200
 _BASE = "https://nsearchives.nseindia.com"
@@ -98,7 +98,13 @@ def _read_zip_csv(raw: bytes):
     return df  # extra "Unnamed" columns (trailing comma, re-written files) are never selected
 
 
-def parse_fo(d, raw: bytes, nifty_close: float):
+def parse_fo(d, raw: bytes):
+    """(futures, options) of NIFTY/BANKNIFTY from one F&O bhavcopy; None if not a zip CSV.
+
+    Futures close = settlement price (half-hour VWAP): SttlmPric (new) / SETTLE_PR (old); falls
+    back to ClsPric/CLOSE where that is blank or 0, counted in fut.attrs["close_fallbacks"].
+    Options: NIFTY, nearest OPT_EXPIRIES live expiries, strikes within OPT_BAND of the file's own
+    underlying (median UndrlygPric of NIFTY options, else the near NIFTY future's settlement)."""
     df = _read_zip_csv(raw)
     if df is None:
         return None
@@ -120,16 +126,26 @@ def parse_fo(d, raw: bytes, nifty_close: float):
     out["expiry"] = pd.to_datetime(out["expiry"], format=fmt)
     for c in [*_NUM, "strike", "underlying"]:
         out[c] = pd.to_numeric(out[c], errors="coerce").astype("float64")
-    if not new:  # old CLOSE of a future differs from SETTLE_PR; settlement is the half-hour VWAP
-        settle = pd.to_numeric(df["SETTLE_PR"], errors="coerce")
-        out["close"] = out["close"].where(tp != fut_t, settle)
-    fut = out[keep & (tp == fut_t)].drop(columns=["strike", "opt_type", "underlying"])
+    # settlement is the half-hour VWAP; CLOSE/ClsPric of a future can differ from it
+    settle = pd.to_numeric(df["SttlmPric" if new else "SETTLE_PR"], errors="coerce")
+    is_fut = keep & (tp == fut_t)
+    fallback = is_fut & ~(settle > 0)
+    out["close"] = out["close"].where(~is_fut | fallback, settle)
+    fut = out[is_fut].drop(columns=["strike", "opt_type", "underlying"]).reset_index(drop=True)
+    fut.attrs["close_fallbacks"] = int(fallback.sum())
     opt = out[keep & (tp == opt_t) & (sym == "NIFTY")].copy()
     opt["opt_type"] = opt["opt_type"].astype(str).str.strip()
     live = sorted(opt.loc[opt["expiry"] >= out["date"].iloc[0], "expiry"].unique())
     opt = opt[opt["expiry"].isin(live[:OPT_EXPIRIES])]
-    opt = opt[(opt["strike"] - nifty_close).abs() <= OPT_BAND * nifty_close]
-    return fut.reset_index(drop=True), opt.reset_index(drop=True)
+    if len(opt):
+        und = opt["underlying"][opt["underlying"] > 0].median()
+        if not und > 0:
+            nf = fut[(fut["symbol"] == "NIFTY") & (fut["close"] > 0)].sort_values("expiry")
+            if nf.empty:
+                raise ValueError(f"{d}: NIFTY options but no underlying price in the file")
+            und = float(nf["close"].iloc[0])
+        opt = opt[(opt["strike"] - und).abs() <= OPT_BAND * und]
+    return fut, opt.reset_index(drop=True)
 
 
 def parse_cm(d, raw: bytes):

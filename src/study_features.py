@@ -40,7 +40,9 @@ def run(clean=CLEAN, out=Path("results")) -> str:
              "Each set adds columns to the base features. Loss = per-day squared error (ridge) or "
              "log loss (logistic), same walk-forward days. Diff = base minus set, so positive "
              "means the set helps; t = Newey-West on the per-day difference. "
-             "Dev = before 2025-01-01, holdout from 2025-01-01. coverage = share of scored rows "
+             "Dev = before 2025-01-01, holdout from 2025-01-01, by the date the gap happens. "
+             "close_print features are known once the 15:30 close is printed; before "
+             "2026-12-07 no index futures trade after that print. coverage = share of scored rows "
              "where the set's extra features are real values (not median-imputed). "
              f"{len(FEATURE_SETS) - 1} sets are compared on two losses, so a single positive t "
              "is not evidence on its own (multiple testing).", ""]
@@ -49,13 +51,15 @@ def run(clean=CLEAN, out=Path("results")) -> str:
         for name, cols in FEATURE_SETS.items():
             if name == "base":
                 continue
-            row = {"set": name, "known": "at_close"}
+            row = {"set": name,
+                   "known": "close_print (not tradable at the close before 2026-12-07)"}
             if any(FEATURES[c][1] == "pre_open" for c in cols):
                 row["known"] = "pre_open (forecasts the open; not tradable at the close)"
-            row["coverage"] = float(split(real[name].to_frame("r"))[part]["r"].mean())
+            tgt = base_ds["target_date"]  # split by the date the gap happens
+            row["coverage"] = float(split(real[name].to_frame("r"), tgt)[part]["r"].mean())
             for k in ("sq_ridge", "ll_logistic"):
-                s = split(losses[name][[k]])[part][k]
-                b = split(losses["base"][[k]])[part][k]
+                s = split(losses[name][[k]], tgt)[part][k]
+                b = split(losses["base"][[k]], tgt)[part][k]
                 r = paired(b, s)
                 row.update({f"{k} diff": r["mean_diff"], f"{k} t": r["t"], "n": r["n"]})
             rows.append(row)

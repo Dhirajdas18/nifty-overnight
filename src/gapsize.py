@@ -18,9 +18,11 @@ def _qname(tau: float) -> str:
 
 
 def _har_x(g: pd.Series) -> pd.DataFrame:
-    """log of mean squared gap over the last 1, 5, 22 sessions, known at row t."""
+    """log of mean squared gap over the last 1, 5, 22 sessions, known at row t. Gaps masked by
+    the calendar rule (NaN) are skipped, so one bad night does not blank 22 rows."""
     g2 = g**2
-    x = pd.DataFrame({f"l{k}": np.log(g2.rolling(k).mean() + 1e-10) for k in HAR_LAGS})
+    x = pd.DataFrame({f"l{k}": np.log(g2.rolling(k, min_periods=1).mean() + 1e-10)
+                      for k in HAR_LAGS})
     x.insert(0, "c", 1.0)
     return x
 

@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from .calendar import trading_days
+from .calendar import nights, trading_days
 from .config import CLEAN
 
 
@@ -72,12 +72,19 @@ def _prices(index: str, clean) -> pd.DataFrame:
 
 
 def build_dataset(index: str, clean=CLEAN) -> pd.DataFrame:
-    """Dataset on the official calendar (special sessions dropped). Rows missing from the
-    price source stay NaN, so the target never stretches over a missing day."""
+    """Dataset on the official calendar (special sessions dropped). The target (and the
+    overnight_gap into a row) is NaN unless the night is valid under calendar.nights, so a
+    return never spans a special session or a session missing from the price source.
+    target_date = the session the target gap happens on (for the dev/holdout split)."""
     cal = trading_days(clean)
+    ok = nights(cal)["next_date"]
     cal = cal[~cal["special"]]
     own = _prices(index, clean).reindex(cal.index)
     other = _prices(_OTHER[index], clean).reindex(cal.index)
     ds = make_dataset(index, own, other)
-    ds["gap_days"] = (pd.Series(cal.index, index=cal.index).shift(-1) - cal.index).dt.days
+    ds["target_date"] = ok.reindex(ds.index)
+    bad = ds["target_date"].isna()
+    ds.loc[bad, "target_gap"] = np.nan
+    ds["target_direction"] = ds["target_direction"].where(ds["target_gap"].notna())
+    ds.loc[~ds.index.isin(ok.to_numpy()), "overnight_gap"] = np.nan
     return ds

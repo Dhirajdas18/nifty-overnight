@@ -1,6 +1,7 @@
 import os
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import requests
@@ -15,12 +16,21 @@ def _atomic(path, write):
     os.replace(tmp, path)
 
 
+RECENT_DAYS = 7  # a 404 this young may be a file NSE has not published yet
+
+
+def today_ist() -> date:
+    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
+
+
 def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: float,
-               clean=CLEAN, pause: float = PAUSE, before_save=None) -> dict:
+               clean=CLEAN, pause: float = PAUSE, before_save=None, today: date | None = None
+               ) -> dict:
     """Fetch weekdays in [start, end] not yet in the status file; append parsed rows to parquet.
 
-    Only HTTP 404 is logged `missing`; any other failure (incl. a 200 parse_fn rejects with None)
-    raises.
+    Only HTTP 404 is logged `missing`, and only for dates more than RECENT_DAYS before `today`
+    (IST); a younger 404 is counted `pending`, not logged, and retried next run. Any other
+    failure (incl. a 200 parse_fn rejects with None) raises.
     parse_fn returning an empty DataFrame is a valid file with no rows: logged `ok`, nothing stored.
     Status and parquet are saved every 25 days and on exit, so a stop loses nothing.
     before_save() runs before each save, so side tables can be on disk before any day is marked ok.
@@ -30,7 +40,8 @@ def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: f
     spath, ppath = clean / "_status" / f"{dataset}.txt", clean / f"{dataset}.parquet"
     lines = spath.read_text().splitlines() if spath.exists() else []
     done = {ln.split()[0] for ln in lines}
-    frames, new_lines, counts = [], [], {"ok": 0, "missing": 0}
+    frames, new_lines, counts = [], [], {"ok": 0, "missing": 0, "pending": 0}
+    recent = (today or today_ist()) - timedelta(days=RECENT_DAYS)
     deadline = time.monotonic() + max_minutes * 60
     session = requests.Session()
 
@@ -55,7 +66,9 @@ def fetch_days(dataset, url_fn, parse_fn, start: date, end: date, max_minutes: f
             if d.weekday() < 5 and d.isoformat() not in done:
                 url = url_fn(d)
                 raw = http.get(url, session)
-                if raw is None:  # 404 only: no file that day
+                if raw is None and d > recent:  # maybe not published yet: retry next run
+                    counts["pending"] += 1
+                elif raw is None:  # 404 only: no file that day
                     new_lines.append(f"{d.isoformat()} missing")
                     counts["missing"] += 1
                 else:

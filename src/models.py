@@ -59,7 +59,7 @@ def build_models():
 def feature_columns(df):
     excluded = {
         "Open", "High", "Low", "Close", "Volume",
-        "target_gap", "target_direction"
+        "target_gap", "target_direction", "target_date"
     }
     return [c for c in df.columns
             if c not in excluded and not c.startswith("OTHER_")]

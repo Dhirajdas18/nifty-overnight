@@ -1,6 +1,8 @@
 """Extra features, each tagged by when it is known.
 
-at_close: known by the 15:30 IST close of date t (usable to trade the close).
+close_print: known once the 15:30 IST close of date t is printed. NOT tradable at that close
+    before 2026-12-07: the index close is the 15:00-15:30 VWAP and index futures stop at 15:30,
+    so no futures fill exists after the signal is known (from 2026-12-07 they trade to 15:45).
 pre_open: known only after the close of t but before the open of t+1 (forecasts the open; not
 tradable at the close). Row t of every frame is the feature for the gap t close -> t+1 open.
 """
@@ -27,7 +29,7 @@ def _day_ret(clean, tickers: dict[str, str], dates) -> pd.DataFrame:
 
 
 def asia(clean, dates):
-    # Tokyo, Hong Kong and Seoul close before 15:30 IST: day-t returns are known at the close.
+    # Tokyo, Hong Kong and Seoul close before 15:30 IST: day-t returns are known by the close print.
     return _day_ret(clean, ASIA, pd.DatetimeIndex(dates))
 
 
@@ -75,9 +77,9 @@ def calendar(clean, dates):
 
 
 FEATURES = {
-    "asia": (asia, "at_close"),
-    "calendar": (calendar, "at_close"),
-    "fii": (fii, "at_close"),
+    "asia": (asia, "close_print"),
+    "calendar": (calendar, "close_print"),
+    "fii": (fii, "close_print"),
     "us": (us, "pre_open"),
     "adr": (adr, "pre_open"),
     "gift": (gift, "pre_open"),

@@ -40,7 +40,7 @@ def _write(tmp_path):
     return y
 
 
-def test_at_close_features_known_by_close(tmp_path):
+def test_close_print_features_known_by_close(tmp_path):
     y = _write(tmp_path)
     t = DAYS[300]
     f = asia(tmp_path, DAYS)
@@ -59,7 +59,7 @@ def test_at_close_features_known_by_close(tmp_path):
 
 def test_pre_open_tagging():
     assert {k: v[1] for k, v in FEATURES.items()} == {
-        "asia": "at_close", "calendar": "at_close", "fii": "at_close",
+        "asia": "close_print", "calendar": "close_print", "fii": "close_print",
         "us": "pre_open", "adr": "pre_open", "gift": "pre_open"}
 
 

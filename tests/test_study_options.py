@@ -60,7 +60,7 @@ def test_net_cost_charged_per_leg_across_rate_change(tmp_path):
     n = df.iloc[0]
     assert n.entry == 200 and n.exit == 300
     assert n.r_net == pytest.approx(-0.00467588673, abs=1e-11)
-    assert df.attrs == {"special": 0, "stale": 0}
+    assert df.attrs == {"special": 0, "index_gap": 0, "out_of_band": 0, "stale": 0}
 
 
 def test_drop_counts_stale_and_special(tmp_path):
@@ -73,7 +73,7 @@ def test_drop_counts_stale_and_special(tmp_path):
               (d[1], exp, 22000, "CE", 0, 100.0, 10), (d[1], exp, 22000, "PE", 0, 90.0, 10)])
     idx.to_parquet(tmp_path / "index_daily.parquet")
     df = straddle_nights(o, idx, trading_days(tmp_path))
-    assert df.empty and df.attrs == {"special": 1, "stale": 1}
+    assert df.empty and df.attrs == {"special": 1, "index_gap": 0, "out_of_band": 0, "stale": 1}
 
 
 def test_rejects_stale_exit_open(tmp_path):
@@ -87,3 +87,27 @@ def test_run_writes_report(tmp_path):
     _setup(tmp_path)
     txt = run(tmp_path, tmp_path / "out")
     assert "unhedged" in txt.lower() and (tmp_path / "out" / "options.csv").exists()
+
+
+def test_out_of_band_exit_counted_apart_from_stale(tmp_path):
+    # exit day stores only strikes 23000-23500 (market moved up): ATM 22000 is out of band
+    idx = pd.DataFrame({"date": D, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                        "close": [22000.0, 23300.0]})
+    o = _opt([(D[0], EXP, 22000, "CE", 0, 100.0, 10), (D[0], EXP, 22000, "PE", 0, 90.0, 10),
+              (D[1], EXP, 23000, "CE", 5.0, 1, 10), (D[1], EXP, 23500, "PE", 5.0, 1, 10)])
+    idx.to_parquet(tmp_path / "index_daily.parquet")
+    df = straddle_nights(o, idx, trading_days(tmp_path))
+    assert df.empty and df.attrs == {"special": 0, "index_gap": 0, "out_of_band": 1, "stale": 0}
+
+
+def test_holdout_split_by_exit_date(tmp_path):
+    d = pd.to_datetime(["2024-12-31", "2025-01-01"])
+    idx = pd.DataFrame({"date": d, "index": "Nifty 50", "open": 1.0, "high": 1.0, "low": 1.0,
+                        "close": 22000.0})
+    o = _opt([(d[0], EXP, 22000, "CE", 0, 100.0, 10), (d[0], EXP, 22000, "PE", 0, 90.0, 10),
+              (d[1], EXP, 22000, "CE", 50.0, 1, 10), (d[1], EXP, 22000, "PE", 50.0, 1, 10)])
+    idx.to_parquet(tmp_path / "index_daily.parquet")
+    o.to_parquet(tmp_path / "opt_daily.parquet")
+    md = run(tmp_path, tmp_path / "out")
+    dev_hold = md.split("## Net, dev vs holdout")[1]
+    assert "| dev | 0 |" in dev_hold and "| holdout | 1 |" in dev_hold
