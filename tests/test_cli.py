@@ -269,6 +269,7 @@ def test_report_all_continues_past_a_failing_study(tmp_path, monkeypatch):
 
 
 def test_workflow_concurrency_groups_are_not_shared():
+    """Only clean-cache is shared, on purpose: the two short jobs that save the cached tables."""
     from pathlib import Path
 
     import yaml
@@ -276,10 +277,16 @@ def test_workflow_concurrency_groups_are_not_shared():
     groups = []
     for p in sorted((Path(__file__).parents[1] / ".github/workflows").glob("*.yml")):
         wf = yaml.safe_load(p.read_text())
-        for owner in [wf, *wf["jobs"].values()]:
+        for name, owner in [("", wf), *wf["jobs"].items()]:
             if "concurrency" in owner:
-                groups.append(owner["concurrency"]["group"])
-    assert sorted(groups) == ["bars", "data-commit", "data-run", "study"]
+                groups.append((owner["concurrency"]["group"], f"{p.stem}:{name}".rstrip(":")))
+    assert sorted(groups) == [
+        ("bars", "bars"),
+        ("clean-cache", "bars:bars"),
+        ("clean-cache", "data:merge"),
+        ("data-run", "data"),
+        ("study", "study"),
+    ]
 
 
 def test_base_report_has_data_gaps_and_no_strategy_row(tmp_path):
