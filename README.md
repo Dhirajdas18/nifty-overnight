@@ -55,7 +55,7 @@ The index close is set from 15:00 to 15:30 IST. Until 2026-12-07 index futures a
 | Source | Files | From | Notes |
 |---|---|---|---|
 | NSE | F&O bhavcopy, cash bhavcopy | 2010-01-04 | F&O format changed on 2024-07-08; both formats parsed. Futures close is the settlement price (last half-hour VWAP) |
-| NSE | index closes | 2012-02-21 | NSE's archive has no earlier files, so the index-based nights start here |
+| NSE | index closes | 2012-02-21 | NSE's archive has no earlier files, so the index-based nights start here. India VIX is in the files only from 2014-05-14 |
 | NSE | participant open interest | 2012-01-02 | no earlier files; 2013-08-22 is skipped because NSE shifted that file's row labels |
 | NSE IX | GIFT Nifty session 1 and session 2 files | 2023-07-03 | free daily files, no 09:00 price |
 | Yahoo Finance | SENSEX, Bank Nifty, Asian and US indices, Indian ADRs, USD/INR | 2007 | Nifty 5-minute bars only for the last ~60 days, appended each weekday |
