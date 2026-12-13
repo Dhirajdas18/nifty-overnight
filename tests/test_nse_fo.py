@@ -109,3 +109,22 @@ def test_old_format_band_uses_near_future_settlement():
             "OPTIDX,NIFTY,04-Jul-2024,11100,CE,1,2,0.5,5,5,10,1,5,1,28-JUN-2024\n")
     fut, opt = parse_fo(dt.date(2024, 6, 28), _zip(hdr + rows))
     assert opt.strike.tolist() == [10900.0]  # band around the near future's settlement 10000
+
+
+def test_old_fo_two_digit_year_expiry():
+    import datetime as dt
+
+    raw = (FIX / "fo_old_20120514.zip").read_bytes()
+    fut, opt = parse_fo(dt.date(2012, 5, 14), raw)
+    assert pd.Timestamp("2012-05-31") in set(fut["expiry"])
+    assert fut["expiry"].notna().all()
+
+
+def test_participant_2012_uppercase_header():
+    import datetime as dt
+
+    from src.nse_parse import parse_participant
+
+    df = parse_participant(dt.date(2012, 1, 2), (FIX / "participant_20120102.csv").read_bytes())
+    row = df.set_index("client_type").loc["FII"]
+    assert row["fut_idx_long"] == 55396 and row["fut_idx_short"] == 1387

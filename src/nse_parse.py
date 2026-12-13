@@ -35,7 +35,8 @@ def url_participant(d):
 
 def parse_participant(d, raw: bytes):
     lines = raw.decode("utf-8", "replace").splitlines()
-    head = next((i for i, ln in enumerate(lines) if "Client Type" in ln), None)  # title optional
+    head = next((i for i, ln in enumerate(lines)  # title optional; CLIENT_TYPE before ~2013
+                 if "client type" in ln.lower().replace("_", " ")), None)
     if head is None:
         return None
     df = pd.read_csv(io.StringIO("\n".join(lines[head:])))
@@ -123,7 +124,12 @@ def parse_fo(d, raw: bytes):
         c = cols[0] if new else cols[1]
         out[k] = df[c] if c else float("nan")
     out["symbol"] = sym
-    out["expiry"] = pd.to_datetime(out["expiry"], format=fmt)
+    exp = pd.to_datetime(out["expiry"], format=fmt, errors="coerce")
+    if fmt == "%d-%b-%Y":  # files before ~2013 write two-digit years: 31-May-12
+        exp = exp.fillna(pd.to_datetime(out["expiry"], format="%d-%b-%y", errors="coerce"))
+    if exp.isna().any():
+        raise ValueError(f"unparsed expiry: {out.loc[exp.isna(), 'expiry'].iloc[0]}")
+    out["expiry"] = exp
     for c in [*_NUM, "strike", "underlying"]:
         out[c] = pd.to_numeric(out[c], errors="coerce").astype("float64")
     # settlement is the half-hour VWAP; CLOSE/ClsPric of a future can differ from it
