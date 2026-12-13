@@ -30,6 +30,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # the cache restore overwrote tracked data/clean files; drop that before pulling
+          git checkout -- data/clean
           git add results docs/img
           git diff --cached --quiet && exit 0
           git commit -m "docs: refresh study results"
