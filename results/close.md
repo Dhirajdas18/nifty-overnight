@@ -4,5 +4,5 @@ Official Nifty 50 close vs close of the 15:25 five-minute bar (bar close / offic
 
             n  mean_bp  mean_abs_bp  p95_abs_bp
 regime                                         
-cas_10min   5   -8.216       11.885      27.299
+cas_10min  10   -1.785       12.990      30.121
 cas_20min  54   -1.397        1.642       2.313

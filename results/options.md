@@ -7,20 +7,20 @@ Dropped: 22 nights next to a special session (weekend or Muhurat), 539 into a se
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| all | 3605 | 0.62 | 1.82 | 58.1% |
+| all | 3610 | 0.63 | 1.83 | 58.1% |
 
 ## All nights (net)
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| all | 3605 | -1.48 | -4.24 | 48.8% |
+| all | 3610 | -1.47 | -4.23 | 48.8% |
 
 ## Net, dev vs holdout
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
 | dev | 3127 | -1.60 | -4.31 | 48.2% |
-| holdout | 478 | -0.69 | -0.69 | 52.7% |
+| holdout | 483 | -0.66 | -0.67 | 52.6% |
 
 ## Net, by year
 
@@ -40,20 +40,20 @@ Dropped: 22 nights next to a special session (weekend or Muhurat), 539 into a se
 | 2023 | 244 | -0.05 | -0.10 | 50.4% |
 | 2024 | 244 | -0.38 | -0.63 | 50.0% |
 | 2025 | 246 | 0.15 | 0.16 | 55.7% |
-| 2026 | 232 | -1.58 | -0.90 | 49.6% |
+| 2026 | 237 | -1.51 | -0.88 | 49.4% |
 
 ## Net, by regime
 
 | group | nights | mean bp | NW t | hit |
 |---|---|---|---|---|
-| cas_10min | 5 | 4.47 | 3.03 | 80.0% |
+| cas_10min | 10 | 3.19 | 2.96 | 60.0% |
 | cas_20min | 85 | 1.72 | 2.09 | 57.6% |
 | pre_cas | 3515 | -1.56 | -4.39 | 48.5% |
 
 ## Net slippage sensitivity (x0, x1, x2)
 
-- x0: mean 0.32 bp, NW t 0.94
-- x1: mean -1.48 bp, NW t -4.24
+- x0: mean 0.32 bp, NW t 0.95
+- x1: mean -1.47 bp, NW t -4.23
 - x2: mean -3.27 bp, NW t -9.08
 
 ## 5 worst nights (net)
