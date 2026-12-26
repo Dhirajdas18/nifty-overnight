@@ -5,40 +5,40 @@ HAR: log(gap^2) on log mean gap^2 over 1/5/22 sessions; quantiles = exp(fit/2) x
 
 ## NIFTY
 
-Scored on 1663 common rows (every model present), split by target date. EGARCH: 0/84 fits failed, 0 forecast failures; first error: None.
+Scored on 1664 common rows (every model present), split by target date. EGARCH: 0/84 fits failed, 0 forecast failures; first error: None.
 
 |  | n | pinball_q05_bp | pinball_q50_bp | pinball_q95_bp | band_coverage |
 | --- | --- | --- | --- | --- | --- |
-| ('dev', 'har') | 1181 | 9.208 | 22.13 | 6.007 | 0.8865 |
-| ('dev', 'egarch') | 1181 | 8.864 | 22.12 | 5.941 | 0.884 |
-| ('dev', 'hist') | 1181 | 10.25 | 22.28 | 7.838 | 0.8704 |
-| ('holdout', 'har') | 482 | 7.167 | 19.03 | 6.324 | 0.8963 |
-| ('holdout', 'egarch') | 482 | 7.145 | 19.09 | 6.241 | 0.9108 |
-| ('holdout', 'hist') | 482 | 7.533 | 19.01 | 7.422 | 0.9108 |
+| ('dev', 'har') | 1178 | 8.868 | 21.83 | 6.024 | 0.8871 |
+| ('dev', 'egarch') | 1178 | 8.619 | 21.8 | 5.933 | 0.8854 |
+| ('dev', 'hist') | 1178 | 9.825 | 22 | 7.816 | 0.8727 |
+| ('holdout', 'har') | 486 | 7.135 | 18.95 | 6.302 | 0.8971 |
+| ('holdout', 'egarch') | 486 | 7.111 | 19.02 | 6.222 | 0.9095 |
+| ('holdout', 'hist') | 486 | 7.499 | 18.94 | 7.399 | 0.9115 |
 
 HAR minus EGARCH pinball (mean over taus, bp; paired NW t):
 
 | part | mean_diff_bp | NW_t | n |
 | --- | --- | --- | --- |
-| dev | 0.1395 | 1.228 | 1181 |
-| holdout | 0.01492 | 0.2416 | 482 |
+| dev | 0.1242 | 1.222 | 1178 |
+| holdout | 0.01279 | 0.2097 | 486 |
 
 ## BANKNIFTY
 
-Scored on 1663 common rows (every model present), split by target date. EGARCH: 0/84 fits failed, 0 forecast failures; first error: None.
+Scored on 1664 common rows (every model present), split by target date. EGARCH: 0/84 fits failed, 0 forecast failures; first error: None.
 
 |  | n | pinball_q05_bp | pinball_q50_bp | pinball_q95_bp | band_coverage |
 | --- | --- | --- | --- | --- | --- |
-| ('dev', 'har') | 1181 | 11.14 | 28.68 | 8.359 | 0.8831 |
-| ('dev', 'egarch') | 1181 | 10.57 | 28.63 | 8.236 | 0.8882 |
-| ('dev', 'hist') | 1181 | 12.74 | 28.78 | 10.61 | 0.8628 |
-| ('holdout', 'har') | 482 | 7.711 | 20.69 | 6.909 | 0.9129 |
-| ('holdout', 'egarch') | 482 | 7.711 | 20.81 | 7.018 | 0.9232 |
-| ('holdout', 'hist') | 482 | 8.507 | 20.95 | 8.222 | 0.9336 |
+| ('dev', 'har') | 1178 | 10.78 | 28.35 | 8.372 | 0.8846 |
+| ('dev', 'egarch') | 1178 | 10.32 | 28.28 | 8.216 | 0.8896 |
+| ('dev', 'hist') | 1178 | 12.28 | 28.47 | 10.59 | 0.8642 |
+| ('holdout', 'har') | 486 | 7.672 | 20.61 | 6.886 | 0.9136 |
+| ('holdout', 'egarch') | 486 | 7.676 | 20.74 | 6.995 | 0.9239 |
+| ('holdout', 'hist') | 486 | 8.472 | 20.89 | 8.204 | 0.9342 |
 
 HAR minus EGARCH pinball (mean over taus, bp; paired NW t):
 
 | part | mean_diff_bp | NW_t | n |
 | --- | --- | --- | --- |
-| dev | 0.2491 | 1.518 | 1181 |
-| holdout | -0.07842 | -1.228 | 482 |
+| dev | 0.229 | 1.52 | 1178 |
+| holdout | -0.08005 | -1.263 | 486 |

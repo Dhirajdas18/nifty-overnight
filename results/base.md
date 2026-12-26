@@ -553,35 +553,35 @@ Target: log(open t+1 / close t) on the official calendar, special sessions dropp
 
 ## NIFTY
 
-### dev (963 days)
+### dev (961 days)
 
 Metrics
 
 | model | n | MAE_bps | RMSE_bps | OOS_R2_vs_zero | Accuracy_at_50pct | Balanced_accuracy | ROC_AUC | Brier | Log_loss |
 |---|---|---|---|---|---|---|---|---|---|
-| zero | 963 | 39.49 | 54.94 | 0 | nan | nan | nan | nan | nan |
-| hist_mean | 963 | 37.08 | 54 | 0.03408 | nan | nan | nan | nan | nan |
-| ridge | 963 | 37.71 | 55.14 | -0.007122 | nan | nan | nan | nan | nan |
-| hist_gbr | 963 | 36.73 | 53.98 | 0.03452 | nan | nan | nan | nan | nan |
-| xgb_reg | 963 | 36.44 | 53.47 | 0.0529 | nan | nan | nan | nan | nan |
-| logistic | 963 | nan | nan | nan | 0.6646 | 0.5008 | 0.572 | 0.2203 | 0.6318 |
-| hist_gbc | 963 | nan | nan | nan | 0.6625 | 0.5008 | 0.54 | 0.2246 | 0.6425 |
-| xgb_clf | 963 | nan | nan | nan | 0.6636 | 0.4992 | 0.5522 | 0.2223 | 0.6368 |
+| zero | 961 | 39.36 | 54.79 | 0 | nan | nan | nan | nan | nan |
+| hist_mean | 961 | 36.94 | 53.84 | 0.0346 | nan | nan | nan | nan | nan |
+| ridge | 961 | 37.59 | 54.99 | -0.007318 | nan | nan | nan | nan | nan |
+| hist_gbr | 961 | 36.61 | 53.77 | 0.03716 | nan | nan | nan | nan | nan |
+| xgb_reg | 961 | 36.31 | 53.31 | 0.05336 | nan | nan | nan | nan | nan |
+| logistic | 961 | nan | nan | nan | 0.6639 | 0.5 | 0.5715 | 0.2203 | 0.6318 |
+| hist_gbc | 961 | nan | nan | nan | 0.6649 | 0.5023 | 0.5474 | 0.2234 | 0.6399 |
+| xgb_clf | 961 | nan | nan | nan | 0.6649 | 0.5 | 0.5544 | 0.2221 | 0.6364 |
 
-### holdout (483 days)
+### holdout (487 days)
 
 Metrics
 
 | model | n | MAE_bps | RMSE_bps | OOS_R2_vs_zero | Accuracy_at_50pct | Balanced_accuracy | ROC_AUC | Brier | Log_loss |
 |---|---|---|---|---|---|---|---|---|---|
-| zero | 483 | 36.71 | 62.33 | 0 | nan | nan | nan | nan | nan |
-| hist_mean | 483 | 37.27 | 62.96 | -0.02035 | nan | nan | nan | nan | nan |
-| ridge | 483 | 37.45 | 63.1 | -0.02473 | nan | nan | nan | nan | nan |
-| hist_gbr | 483 | 37.5 | 63.91 | -0.05136 | nan | nan | nan | nan | nan |
-| xgb_reg | 483 | 36.75 | 62.24 | 0.002883 | nan | nan | nan | nan | nan |
-| logistic | 483 | nan | nan | nan | 0.5424 | 0.5033 | 0.572 | 0.2593 | 0.7143 |
-| hist_gbc | 483 | nan | nan | nan | 0.5321 | 0.4933 | 0.5389 | 0.2619 | 0.7198 |
-| xgb_clf | 483 | nan | nan | nan | 0.5404 | 0.5003 | 0.5507 | 0.2599 | 0.7155 |
+| zero | 487 | 36.49 | 62.09 | 0 | nan | nan | nan | nan | nan |
+| hist_mean | 487 | 37.11 | 62.73 | -0.02092 | nan | nan | nan | nan | nan |
+| ridge | 487 | 37.3 | 62.87 | -0.02544 | nan | nan | nan | nan | nan |
+| hist_gbr | 487 | 37.29 | 63.67 | -0.05164 | nan | nan | nan | nan | nan |
+| xgb_reg | 487 | 36.63 | 62.1 | -0.000299 | nan | nan | nan | nan | nan |
+| logistic | 487 | nan | nan | nan | 0.54 | 0.5013 | 0.5696 | 0.2595 | 0.7148 |
+| hist_gbc | 487 | nan | nan | nan | 0.5298 | 0.4912 | 0.5526 | 0.2606 | 0.7169 |
+| xgb_clf | 487 | nan | nan | nan | 0.5421 | 0.5029 | 0.5545 | 0.2594 | 0.7142 |
 
 Diagnostics, dev
 
@@ -607,59 +607,59 @@ Diagnostics, holdout
 
 | diagnostic | value |
 |---|---|
-| ADF_statistic | -25.69 |
+| ADF_statistic | -25.79 |
 | ADF_pvalue | 0 |
-| LjungBox_return_pvalue_lag_5 | 0.0006909 |
-| LjungBox_return_pvalue_lag_10 | 0.0001277 |
-| LjungBox_return_pvalue_lag_20 | 8.533e-07 |
-| LjungBox_squared_pvalue_lag_5 | 0.0005514 |
-| LjungBox_squared_pvalue_lag_10 | 0.009138 |
-| LjungBox_squared_pvalue_lag_20 | 0.03316 |
-| ARCH_LM_statistic | 20.09 |
-| ARCH_LM_pvalue | 0.02844 |
-| mean | 0.0001842 |
-| std | 0.006237 |
-| skewness | -0.2311 |
-| excess_kurtosis | 19.13 |
-| observations | 483 |
+| LjungBox_return_pvalue_lag_5 | 0.0006546 |
+| LjungBox_return_pvalue_lag_10 | 0.0001169 |
+| LjungBox_return_pvalue_lag_20 | 7.708e-07 |
+| LjungBox_squared_pvalue_lag_5 | 0.00049 |
+| LjungBox_squared_pvalue_lag_10 | 0.008253 |
+| LjungBox_squared_pvalue_lag_20 | 0.03022 |
+| ARCH_LM_statistic | 20.32 |
+| ARCH_LM_pvalue | 0.02635 |
+| mean | 0.0001761 |
+| std | 0.006213 |
+| skewness | -0.2281 |
+| excess_kurtosis | 19.29 |
+| observations | 487 |
 
 Latest forecast
 
 | forecast_origin | last_close | expected_gap_ridge | opening_level_ridge | prob_positive_logistic | expected_gap_hist_gbr | opening_level_hist_gbr | prob_positive_hist_gbc | expected_gap_xgb_reg | opening_level_xgb_reg | prob_positive_xgb_clf |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-18 00:00:00 | 2.573e+04 | 0.001427 | 2.577e+04 | 0.6792 | 0.0008828 | 2.575e+04 | 0.6723 | 0.001006 | 2.575e+04 | 0.6513 |
+| 2026-12-24 00:00:00 | 2.528e+04 | 0.000573 | 2.529e+04 | 0.5974 | 0.0003405 | 2.529e+04 | 0.586 | 0.0005076 | 2.529e+04 | 0.5932 |
 
 ## BANKNIFTY
 
-### dev (963 days)
+### dev (961 days)
 
 Metrics
 
 | model | n | MAE_bps | RMSE_bps | OOS_R2_vs_zero | Accuracy_at_50pct | Balanced_accuracy | ROC_AUC | Brier | Log_loss |
 |---|---|---|---|---|---|---|---|---|---|
-| zero | 963 | 48.28 | 68.28 | 0 | nan | nan | nan | nan | nan |
-| hist_mean | 963 | 46.56 | 67.94 | 0.01011 | nan | nan | nan | nan | nan |
-| ridge | 963 | 47.29 | 69.02 | -0.02178 | nan | nan | nan | nan | nan |
-| hist_gbr | 963 | 46.26 | 68.41 | -0.00373 | nan | nan | nan | nan | nan |
-| xgb_reg | 963 | 45.88 | 67.56 | 0.0211 | nan | nan | nan | nan | nan |
-| logistic | 963 | nan | nan | nan | 0.6137 | 0.4995 | 0.5652 | 0.2344 | 0.6615 |
-| hist_gbc | 963 | nan | nan | nan | 0.6085 | 0.5005 | 0.5478 | 0.237 | 0.6677 |
-| xgb_clf | 963 | nan | nan | nan | 0.6127 | 0.4992 | 0.5622 | 0.2353 | 0.6635 |
+| zero | 961 | 48.11 | 68.07 | 0 | nan | nan | nan | nan | nan |
+| hist_mean | 961 | 46.37 | 67.71 | 0.01053 | nan | nan | nan | nan | nan |
+| ridge | 961 | 47.18 | 68.89 | -0.02426 | nan | nan | nan | nan | nan |
+| hist_gbr | 961 | 46.01 | 68.28 | -0.006186 | nan | nan | nan | nan | nan |
+| xgb_reg | 961 | 45.75 | 67.48 | 0.01729 | nan | nan | nan | nan | nan |
+| logistic | 961 | nan | nan | nan | 0.6139 | 0.4995 | 0.5637 | 0.2345 | 0.6618 |
+| hist_gbc | 961 | nan | nan | nan | 0.6181 | 0.5081 | 0.5428 | 0.2374 | 0.6687 |
+| xgb_clf | 961 | nan | nan | nan | 0.616 | 0.5028 | 0.561 | 0.2352 | 0.6635 |
 
-### holdout (483 days)
+### holdout (487 days)
 
 Metrics
 
 | model | n | MAE_bps | RMSE_bps | OOS_R2_vs_zero | Accuracy_at_50pct | Balanced_accuracy | ROC_AUC | Brier | Log_loss |
 |---|---|---|---|---|---|---|---|---|---|
-| zero | 483 | 39.88 | 67.17 | 0 | nan | nan | nan | nan | nan |
-| hist_mean | 483 | 41.02 | 68.08 | -0.02715 | nan | nan | nan | nan | nan |
-| ridge | 483 | 40.63 | 68.37 | -0.03609 | nan | nan | nan | nan | nan |
-| hist_gbr | 483 | 40.33 | 68.31 | -0.03422 | nan | nan | nan | nan | nan |
-| xgb_reg | 483 | 40.27 | 67.79 | -0.01847 | nan | nan | nan | nan | nan |
-| logistic | 483 | nan | nan | nan | 0.5114 | 0.5006 | 0.5804 | 0.2576 | 0.7091 |
-| hist_gbc | 483 | nan | nan | nan | 0.5342 | 0.5252 | 0.5454 | 0.2605 | 0.7168 |
-| xgb_clf | 483 | nan | nan | nan | 0.5072 | 0.4966 | 0.5559 | 0.2592 | 0.7133 |
+| zero | 487 | 39.67 | 66.91 | 0 | nan | nan | nan | nan | nan |
+| hist_mean | 487 | 40.88 | 67.83 | -0.02781 | nan | nan | nan | nan | nan |
+| ridge | 487 | 40.48 | 68.14 | -0.03713 | nan | nan | nan | nan | nan |
+| hist_gbr | 487 | 40.39 | 68.52 | -0.04885 | nan | nan | nan | nan | nan |
+| xgb_reg | 487 | 40.11 | 67.58 | -0.02001 | nan | nan | nan | nan | nan |
+| logistic | 487 | nan | nan | nan | 0.5072 | 0.5004 | 0.5748 | 0.2591 | 0.7124 |
+| hist_gbc | 487 | nan | nan | nan | 0.5257 | 0.52 | 0.5499 | 0.2604 | 0.7163 |
+| xgb_clf | 487 | nan | nan | nan | 0.5072 | 0.5005 | 0.5568 | 0.2601 | 0.7151 |
 
 Diagnostics, dev
 
@@ -685,59 +685,59 @@ Diagnostics, holdout
 
 | diagnostic | value |
 |---|---|
-| ADF_statistic | -10.09 |
-| ADF_pvalue | 1.148e-17 |
-| LjungBox_return_pvalue_lag_5 | 0.0003453 |
-| LjungBox_return_pvalue_lag_10 | 6.115e-06 |
-| LjungBox_return_pvalue_lag_20 | 1.315e-07 |
-| LjungBox_squared_pvalue_lag_5 | 1.107e-06 |
-| LjungBox_squared_pvalue_lag_10 | 5.645e-06 |
-| LjungBox_squared_pvalue_lag_20 | 1.65e-08 |
-| ARCH_LM_statistic | 30.91 |
-| ARCH_LM_pvalue | 0.0006061 |
-| mean | -5.895e-05 |
-| std | 0.006724 |
-| skewness | 0.1256 |
-| excess_kurtosis | 13.54 |
-| observations | 483 |
+| ADF_statistic | -10.12 |
+| ADF_pvalue | 9.286e-18 |
+| LjungBox_return_pvalue_lag_5 | 0.0003266 |
+| LjungBox_return_pvalue_lag_10 | 5.48e-06 |
+| LjungBox_return_pvalue_lag_20 | 1.106e-07 |
+| LjungBox_squared_pvalue_lag_5 | 8.926e-07 |
+| LjungBox_squared_pvalue_lag_10 | 4.434e-06 |
+| LjungBox_squared_pvalue_lag_20 | 1.167e-08 |
+| ARCH_LM_statistic | 31.29 |
+| ARCH_LM_pvalue | 0.0005245 |
+| mean | -7e-05 |
+| std | 0.006697 |
+| skewness | 0.1309 |
+| excess_kurtosis | 13.66 |
+| observations | 487 |
 
 Latest forecast
 
 | forecast_origin | last_close | expected_gap_ridge | opening_level_ridge | prob_positive_logistic | expected_gap_hist_gbr | opening_level_hist_gbr | prob_positive_hist_gbc | expected_gap_xgb_reg | opening_level_xgb_reg | prob_positive_xgb_clf |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-18 00:00:00 | 6.391e+04 | 0.00126 | 6.399e+04 | 0.7072 | 0.0009123 | 6.397e+04 | 0.673 | 0.0009884 | 6.397e+04 | 0.6989 |
+| 2026-12-24 00:00:00 | 6.298e+04 | 0.001964 | 6.31e+04 | 0.6538 | 0.0005392 | 6.301e+04 | 0.6586 | 0.0005728 | 6.301e+04 | 0.6296 |
 
 ## SENSEX
 
-### dev (959 days)
+### dev (957 days)
 
 Metrics
 
 | model | n | MAE_bps | RMSE_bps | OOS_R2_vs_zero | Accuracy_at_50pct | Balanced_accuracy | ROC_AUC | Brier | Log_loss |
 |---|---|---|---|---|---|---|---|---|---|
-| zero | 959 | 38.37 | 54.88 | 0 | nan | nan | nan | nan | nan |
-| hist_mean | 959 | 36.14 | 54.36 | 0.01863 | nan | nan | nan | nan | nan |
-| ridge | 959 | 36.58 | 55.15 | -0.01006 | nan | nan | nan | nan | nan |
-| hist_gbr | 959 | 35.71 | 54.53 | 0.01262 | nan | nan | nan | nan | nan |
-| xgb_reg | 959 | 35.43 | 53.77 | 0.03984 | nan | nan | nan | nan | nan |
-| logistic | 959 | nan | nan | nan | 0.6538 | 0.5022 | 0.5888 | 0.2288 | 0.6518 |
-| hist_gbc | 959 | nan | nan | nan | 0.6496 | 0.4983 | 0.5578 | 0.2316 | 0.6604 |
-| xgb_clf | 959 | nan | nan | nan | 0.6538 | 0.5015 | 0.579 | 0.229 | 0.6529 |
+| zero | 957 | 38.2 | 54.66 | 0 | nan | nan | nan | nan | nan |
+| hist_mean | 957 | 35.97 | 54.14 | 0.01906 | nan | nan | nan | nan | nan |
+| ridge | 957 | 36.44 | 54.94 | -0.0104 | nan | nan | nan | nan | nan |
+| hist_gbr | 957 | 35.51 | 54.07 | 0.0215 | nan | nan | nan | nan | nan |
+| xgb_reg | 957 | 35.25 | 53.59 | 0.03886 | nan | nan | nan | nan | nan |
+| logistic | 957 | nan | nan | nan | 0.6541 | 0.5022 | 0.588 | 0.2287 | 0.6515 |
+| hist_gbc | 957 | nan | nan | nan | 0.6499 | 0.499 | 0.5586 | 0.2312 | 0.6591 |
+| xgb_clf | 957 | nan | nan | nan | 0.6531 | 0.5 | 0.5779 | 0.2287 | 0.6522 |
 
-### holdout (483 days)
+### holdout (487 days)
 
 Metrics
 
 | model | n | MAE_bps | RMSE_bps | OOS_R2_vs_zero | Accuracy_at_50pct | Balanced_accuracy | ROC_AUC | Brier | Log_loss |
 |---|---|---|---|---|---|---|---|---|---|
-| zero | 483 | 37.75 | 65.11 | 0 | nan | nan | nan | nan | nan |
-| hist_mean | 483 | 38.36 | 65.74 | -0.01954 | nan | nan | nan | nan | nan |
-| ridge | 483 | 38.56 | 65.87 | -0.02344 | nan | nan | nan | nan | nan |
-| hist_gbr | 483 | 38.01 | 65.55 | -0.01372 | nan | nan | nan | nan | nan |
-| xgb_reg | 483 | 37.73 | 65.2 | -0.002738 | nan | nan | nan | nan | nan |
-| logistic | 483 | nan | nan | nan | 0.5673 | 0.4988 | 0.5284 | 0.2622 | 0.7241 |
-| hist_gbc | 483 | nan | nan | nan | 0.5735 | 0.5066 | 0.5087 | 0.2626 | 0.7255 |
-| xgb_clf | 483 | nan | nan | nan | 0.5735 | 0.5048 | 0.5302 | 0.2589 | 0.7159 |
+| zero | 487 | 37.49 | 64.84 | 0 | nan | nan | nan | nan | nan |
+| hist_mean | 487 | 38.19 | 65.49 | -0.02009 | nan | nan | nan | nan | nan |
+| ridge | 487 | 38.37 | 65.59 | -0.023 | nan | nan | nan | nan | nan |
+| hist_gbr | 487 | 37.91 | 65.1 | -0.007953 | nan | nan | nan | nan | nan |
+| xgb_reg | 487 | 37.58 | 64.87 | -0.0007829 | nan | nan | nan | nan | nan |
+| logistic | 487 | nan | nan | nan | 0.5647 | 0.4987 | 0.528 | 0.2632 | 0.7262 |
+| hist_gbc | 487 | nan | nan | nan | 0.577 | 0.5141 | 0.5072 | 0.2632 | 0.7275 |
+| xgb_clf | 487 | nan | nan | nan | 0.5667 | 0.5 | 0.5327 | 0.2597 | 0.7176 |
 
 Diagnostics, dev
 
@@ -763,24 +763,24 @@ Diagnostics, holdout
 
 | diagnostic | value |
 |---|---|
-| ADF_statistic | -5.16 |
-| ADF_pvalue | 1.062e-05 |
-| LjungBox_return_pvalue_lag_5 | 0.001145 |
-| LjungBox_return_pvalue_lag_10 | 0.0006824 |
-| LjungBox_return_pvalue_lag_20 | 9.122e-08 |
-| LjungBox_squared_pvalue_lag_5 | 7.503e-05 |
-| LjungBox_squared_pvalue_lag_10 | 0.001475 |
-| LjungBox_squared_pvalue_lag_20 | 1.27e-05 |
-| ARCH_LM_statistic | 23.62 |
-| ARCH_LM_pvalue | 0.008678 |
-| mean | 0.0003688 |
-| std | 0.006507 |
-| skewness | -0.686 |
-| excess_kurtosis | 18.09 |
-| observations | 483 |
+| ADF_statistic | -5.209 |
+| ADF_pvalue | 8.433e-06 |
+| LjungBox_return_pvalue_lag_5 | 0.001063 |
+| LjungBox_return_pvalue_lag_10 | 0.0006217 |
+| LjungBox_return_pvalue_lag_20 | 7.24e-08 |
+| LjungBox_squared_pvalue_lag_5 | 6.454e-05 |
+| LjungBox_squared_pvalue_lag_10 | 0.001287 |
+| LjungBox_squared_pvalue_lag_20 | 1.035e-05 |
+| ARCH_LM_statistic | 23.9 |
+| ARCH_LM_pvalue | 0.007868 |
+| mean | 0.000362 |
+| std | 0.006481 |
+| skewness | -0.6854 |
+| excess_kurtosis | 18.26 |
+| observations | 487 |
 
 Latest forecast
 
 | forecast_origin | last_close | expected_gap_ridge | opening_level_ridge | prob_positive_logistic | expected_gap_hist_gbr | opening_level_hist_gbr | prob_positive_hist_gbc | expected_gap_xgb_reg | opening_level_xgb_reg | prob_positive_xgb_clf |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-18 00:00:00 | 8.365e+04 | 0.00141 | 8.377e+04 | 0.7312 | 0.001181 | 8.375e+04 | 0.7935 | 0.00124 | 8.376e+04 | 0.7463 |
+| 2026-12-24 00:00:00 | 8.218e+04 | 0.0004724 | 8.222e+04 | 0.6371 | 0.0009255 | 8.226e+04 | 0.5463 | 0.0007342 | 8.224e+04 | 0.5525 |

@@ -6,10 +6,10 @@ Descriptive, no costs. Night = open / prev_close - 1 (prev_close adjusted by NSE
 
          n_days  night_bp  night_t  day_bp  day_t  night_minus_day_bp  night_minus_day_t
 dev      3144.0    14.571   10.610 -11.401 -6.395              25.972             12.251
-holdout   483.0     3.187    0.969  -1.846 -0.539               5.033              1.189
+holdout   487.0     3.163    0.969  -2.068 -0.607               5.230              1.244
 
 ## Past-12-month overnight sort, Q5 - Q1 next-month mean daily return (bp)
 
          n_months  night_spread_bp  night_spread_t  day_spread_bp  day_spread_t
 dev         154.0           13.319           7.237        -19.263        -8.708
-holdout      24.0            8.765           3.006        -15.358        -3.018
+holdout      24.0            8.986           3.089        -15.301        -3.002
